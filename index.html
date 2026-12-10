@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>여행일정 플래너</title>
+<meta name="claude:search" content="모바일용 여행일정 관리 앱입니다. 날짜별로 방문지를 시간순으로 적고, 오픈스트리트맵 지도에서 번호 핀과 경로선으로 동선을 확인합니다. 기본은 일정표 화면이고, 아래 버튼으로 분할 화면이나 지도 전체 화면으로 바꿉니다. 구간마다 직선거리 기반 예상 도보·차량 시간과 네이버지도·카카오맵 길찾기 버튼이 있습니다. 여행 플래너, 트립 일정표, 동선 지도라고도 부릅니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: 차분한 여행 수첩, 실용 도구
+   IDEA: 탑승권처럼 시간이 크게 걸린 일정표 + 지도
+   PICTURE: 지도 자체(번호 핀과 경로선)가 그림
+   COLOUR and TYPE: 바다색 #0e4c6e 주색, 흰 바탕, 산호색 #ff5a4e 강조 / IBM Plex Sans KR
+   LAYOUT: 기본은 일정표만, 하단 전환 버튼으로 분할(세로=위 지도, 가로=오른쪽 지도) 또는 지도 전체 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a24);--card:light-dark(#f3f7f9,#12293a);--ink:light-dark(#10232f,#e8f1f6);--mute:light-dark(#5b6e7a,#9db3c0);--sea:light-dark(#0e4c6e,#5fb4dd);--seaf:light-dark(#e3eff5,#163a50);--acc:#ff5a4e;--line:light-dark(#d9e4ea,#22445a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:10px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#app{display:flex;flex-direction:column;height:100dvh}
+#mapPane{position:relative;flex:0 0 40dvh;border-bottom:1px solid var(--line)}
+#map{position:absolute;inset:0;background:var(--seaf)}
+#plan{flex:1;display:flex;flex-direction:column;overflow:hidden}
+@media (orientation:landscape) and (min-width:560px){
+  #app{flex-direction:row}
+  #plan{order:0;flex:0 0 min(46%,480px);border-right:1px solid var(--line)}
+  #mapPane{order:1;flex:1;border-bottom:0}
+}
+#app[data-v=list] #mapPane{display:none}
+#app[data-v=map] #plan{display:none}
+#app[data-v=map] #mapPane{flex:1;border:0}
+.views{position:fixed;left:16px;bottom:16px;z-index:900;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:26px;padding:4px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.views button{min-height:44px;padding:0 14px;border-radius:22px;font-size:14px;color:var(--mute)}
+.views button[aria-pressed=true]{background:var(--sea);color:var(--bg);font-weight:700}
+#app[data-v=map] .views{left:50%;transform:translateX(-50%)}
+#app[data-v=map] #pickBar{bottom:76px}
+@media (orientation:landscape) and (min-width:560px){#app[data-v=list] #plan{flex:1;border:0}#app[data-v=list] #list,#app[data-v=list] header{width:100%;max-width:720px;margin-inline:auto}}
+header{padding:12px 16px 0;background:var(--bg)}
+.trow{display:flex;align-items:center;gap:8px}
+#title{flex:1;font-size:22px;font-weight:700;line-height:1.2;border:0;background:none;padding:6px 0;color:var(--sea)}
+.days{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.days button{flex:none;padding:0 14px;background:var(--card);font-size:14px;white-space:nowrap}
+.days button[aria-pressed=true]{background:var(--sea);color:var(--bg);font-weight:700}
+.modes{display:flex;gap:4px;font-size:13px;color:var(--mute);align-items:center;padding-bottom:8px}
+.modes button{min-height:36px;padding:0 10px;font-size:13px;background:var(--card)}
+.modes button[aria-pressed=true]{outline:2px solid var(--sea);color:var(--sea);font-weight:700}
+#list{flex:1;overflow-y:auto;padding:4px 16px 110px}
+.stop{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:12px 0}
+.time{font-size:20px;font-weight:700;color:var(--sea);white-space:nowrap;line-height:1.1;padding-top:2px}
+.time small{display:block;font-size:12px;font-weight:400;color:var(--mute);margin-top:4px}
+.body{background:var(--card);border-radius:14px;padding:10px 12px}
+.nm{display:flex;gap:8px;align-items:flex-start}
+.pin{flex:none;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;margin-top:2px}
+.nm b{flex:1;font-size:17px;line-height:1.35}
+.memo{margin:6px 0 0;white-space:pre-wrap;font-size:15px}
+.info{margin-top:8px;font-size:13px;color:var(--mute);border-top:1px dashed var(--line);padding-top:6px}
+.info a{color:var(--sea)}
+.acts{display:flex;gap:2px;margin-top:6px;flex-wrap:wrap}
+.acts button{font-size:13px;color:var(--mute);padding:0 10px;min-height:36px}
+.leg{margin-left:72px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:var(--mute);padding:2px 0;border-left:2px dotted var(--line);padding-left:12px}
+.leg .est{white-space:nowrap}
+.leg a{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;background:var(--seaf);color:var(--sea);text-decoration:none;font-weight:500;white-space:nowrap}
+.empty{color:var(--mute);text-align:center;padding:32px 8px}
+.fab{position:absolute;right:16px;bottom:16px;z-index:5;background:var(--acc);color:#fff;font-weight:700;padding:0 20px;min-height:52px;border-radius:26px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#plan{position:relative}
+.tool{font-size:13px;color:var(--sea);padding:0 8px}
+.mpin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--acc);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:grid;place-items:center}
+.mpin span{transform:rotate(45deg);color:#fff;font:700 13px "IBM Plex Sans KR",sans-serif}
+.mpin.on{background:var(--sea);transform:rotate(-45deg) scale(1.2)}
+#note{position:absolute;left:8px;right:8px;top:8px;z-index:500;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;display:none}
+#pickBar{position:absolute;left:8px;right:8px;bottom:8px;z-index:500;background:var(--sea);color:var(--bg);border-radius:12px;padding:8px 12px;display:none;align-items:center;gap:8px;font-size:14px}
+#pickBar button{background:var(--bg);color:var(--sea);padding:0 12px;font-weight:700}
+.sheet{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+.sheet form,.sheet .box{background:var(--bg);width:min(560px,100%);max-height:92dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px 24px}
+.sheet h2{margin:0 0 10px;font-size:20px}
+label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+input,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:4px}
+textarea{min-height:72px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.btns button{padding:0 16px;background:var(--card)}
+.btns .pri{background:var(--sea);color:var(--bg);font-weight:700;margin-left:auto}
+.btns .del{color:var(--acc)}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding:4px 12px 12px}
+legend{font-size:13px;color:var(--mute);padding:0 4px}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+.hint a{color:var(--sea)}
+.srch{background:var(--seaf);border-radius:12px;padding:2px 12px 10px;margin-bottom:6px}
+.srow{display:flex;gap:8px;align-items:center}
+.srow input{flex:1}
+.srow button{flex:none;background:var(--sea);color:var(--bg);font-weight:700;padding:0 16px;margin-top:4px}
+#qRes button{display:block;width:100%;text-align:left;background:var(--bg);margin-top:6px;padding:8px 12px;font-size:14px;line-height:1.4}
+#qRes button b{display:block;font-size:15px}
+#qRes button span{color:var(--mute);font-size:12px}
+#qRes p{font-size:13px;color:var(--mute);margin:8px 0 0}
+@media (prefers-reduced-motion:no-preference){.sheet form,.sheet .box{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+</head>
+<body>
+<main id="app" data-v="list">
+  <div class="views" role="group" aria-label="화면 전환">
+    <button type="button" data-v="list" aria-pressed="true">일정</button>
+    <button type="button" data-v="split" aria-pressed="false">분할</button>
+    <button type="button" data-v="map" aria-pressed="false">지도</button>
+  </div>
+  <section id="mapPane" aria-label="지도">
+    <div id="map"></div>
+    <div id="note"></div>
+    <div id="pickBar"><span style="flex:1">지도를 눌러 위치를 정하십시오</span><button id="pickCancel" type="button">취소</button></div>
+  </section>
+  <section id="plan" aria-label="일정">
+    <header>
+      <div class="trow">
+        <input id="title" aria-label="여행 이름" value="여행일정">
+        <button class="tool" id="dataBtn" type="button">데이터</button>
+      </div>
+      <div class="days" id="days"></div>
+      <div class="modes">예상 시간 기준
+        <button type="button" data-m="walk" aria-pressed="true">도보</button>
+        <button type="button" data-m="car" aria-pressed="false">차량</button>
+        <button type="button" data-m="transit" aria-pressed="false">대중교통</button>
+      </div>
+    </header>
+    <div id="list"></div>
+    <button class="fab" id="addBtn" type="button"aria-label="장소 추가">+ 추가</button>
+  </section>
+</main>
+
+<div class="sheet" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="eh">
+  <form id="editForm">
+    <h2 id="eh">장소</h2>
+    <div class="srch">
+      <label for="q">상호명·장소 검색</label>
+      <div class="srow"><input id="q" enterkeyhint="search" placeholder="예: 광장시장, 경복궁" autocomplete="off"><button type="button" id="qBtn">검색</button></div>
+      <div id="qRes" aria-live="polite"></div>
+      <p class="hint">오픈스트리트맵 검색 결과(Nominatim, 안 되면 Photon)이며, 작은 가게는 없을 수 있습니다. 그럴 때는 <a id="qNaver" href="https://map.naver.com" target="_blank" rel="noopener">네이버지도</a>나 <a id="qKakao" href="https://map.kakao.com" target="_blank" rel="noopener">카카오맵</a>에서 확인하신 뒤 지도에서 위치를 고르시거나, Claude에게 맡겨 주십시오.</p>
+    </div>
+    <label>장소 이름<input name="name" required></label>
+    <div class="two">
+      <label>도착 시각<input name="time" type="time"></label>
+      <label>머무는 시간(분)<input name="stay" type="number" min="0" step="5" inputmode="numeric"></label>
+    </div>
+    <label>메모<textarea name="memo" placeholder="예약 번호, 꼭 먹을 메뉴 등"></textarea></label>
+    <div class="two">
+      <label>위도<input name="lat" inputmode="decimal"></label>
+      <label>경도<input name="lng" inputmode="decimal"></label>
+    </div>
+    <div class="btns" style="margin-top:8px"><button type="button" id="pickBtn">지도에서 위치 고르기</button></div>
+    <fieldset>
+      <legend>조사한 정보 (출처와 확인일 함께)</legend>
+      <label>주소<input name="addr"></label>
+      <label>운영시간<input name="hours"></label>
+      <label>출처 링크<input name="src" type="url" placeholder="https://"></label>
+      <label>확인한 날짜<input name="checked" type="date"></label>
+      <p class="hint">운영시간은 바뀔 수 있으니 방문 전에 출처에서 다시 확인하십시오.</p>
+    </fieldset>
+    <div class="btns">
+      <button type="button" class="del" id="delBtn">삭제</button>
+      <button type="button" id="cancelBtn">취소</button>
+      <button type="submit" class="pri">저장</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet" id="dataSheet" role="dialog" aria-modal="true" aria-labelledby="dh">
+  <div class="box">
+    <h2 id="dh">일정 데이터</h2>
+    <p class="hint">복사한 내용을 Claude에게 주시면 장소 정보를 조사해 채운 뒤 돌려드립니다. 받은 내용을 붙여 넣고 불러오기를 누르시면 됩니다.</p>
+    <textarea id="dataTxt" style="min-height:220px;font-size:13px"></textarea>
+    <div class="btns">
+      <button type="button" id="dayAdd">날짜 추가</button>
+      <button type="button" id="dayDel" class="del">이 날짜 삭제</button>
+    </div>
+    <label>현재 날짜 이름<input id="dayLabel"></label>
+    <div class="btns">
+      <button type="button" id="copyBtn">복사</button>
+      <button type="button" id="dataClose">닫기</button>
+      <button type="button" class="pri" id="importBtn">불러오기</button>
+    </div>
+    <p class="hint" id="dataMsg" aria-live="polite"></p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const KEY='travel-planner-v1';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+// 예시 데이터: 좌표는 대략값, 운영시간은 비워 둠
+const sample={title:'서울 하루 산책 (예시)',mode:'walk',cur:0,days:[{id:uid(),label:'1일차',stops:[
+ {id:uid(),time:'10:00',stay:120,name:'경복궁',lat:37.5796,lng:126.9770,memo:'예시 데이터입니다. 자유롭게 고치거나 지우십시오.',addr:'',hours:'',src:'',checked:''},
+ {id:uid(),time:'12:30',stay:60,name:'북촌 한옥마을',lat:37.5826,lng:126.9830,memo:'',addr:'',hours:'',src:'',checked:''},
+ {id:uid(),time:'14:00',stay:90,name:'인사동',lat:37.5740,lng:126.9850,memo:'점심 식사',addr:'',hours:'',src:'',checked:''},
+ {id:uid(),time:'17:00',stay:90,name:'N서울타워',lat:37.5512,lng:126.9882,memo:'',addr:'',hours:'',src:'',checked:''}]}]};
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.days)||!S.days.length)S=structuredClone(sample);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const day=()=>S.days[Math.min(S.cur||0,S.days.length-1)];
+
+// 거리와 예상 시간 (직선거리 × 보정계수)
+const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dg=r(b.lng-a.lng);
+  const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const MODES={walk:{f:1.3,v:4.5,add:0,t:'도보'},car:{f:1.4,v:25,add:5,t:'차량'},transit:{f:1.4,v:18,add:10,t:'대중교통'}};
+const est=(km,m)=>{const M=MODES[m];return Math.max(1,Math.round(km*M.f/M.v*60+M.add))};
+const fmtMin=n=>n>=60?`${Math.floor(n/60)}시간 ${n%60?n%60+'분':''}`.trim():`${n}분`;
+const fmtKm=k=>k<1?`${Math.round(k*1000)}m`:`${k.toFixed(1)}km`;
+const has=p=>Number.isFinite(+p.lat)&&Number.isFinite(+p.lng)&&p.lat!==''&&p.lng!=='';
+const addMin=(t,m)=>{if(!t)return'';const[h,mm]=t.split(':').map(Number);const x=h*60+mm+(+m||0);return`${String(Math.floor(x/60)%24).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`};
+
+// 길찾기 링크 (API 키 불필요)
+const naver=(a,b,m)=>{const mm={walk:'walk',car:'car',transit:'public'}[m];
+  return `nmap://route/${mm}?slat=${a.lat}&slng=${a.lng}&sname=${encodeURIComponent(a.name)}&dlat=${b.lat}&dlng=${b.lng}&dname=${encodeURIComponent(b.name)}&appname=travel.planner`};
+const kakao=b=>`https://map.kakao.com/link/to/${encodeURIComponent(b.name.replace(/,/g,' '))},${b.lat},${b.lng}`;
+
+// 지도
+let map=null,layer=null,markers={},tilesOk=false;
+const note=$('note');
+if(window.L){
+  map=L.map('map',{zoomControl:false,attributionControl:true}).setView([37.5665,126.978],12);
+  L.control.zoom({position:'topright'}).addTo(map);
+  const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+  tl.on('tileload',()=>{tilesOk=true;note.style.display='none'});
+  tl.on('tileerror',()=>{if(!tilesOk){note.textContent='지도 배경을 불러오지 못했습니다. 핀과 경로는 그대로 보입니다. 휴대폰 브라우저에서 직접 열면 배경 지도가 나옵니다.';note.style.display='block'}});
+  layer=L.layerGroup().addTo(map);
+  const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe($('mapPane'));
+  map.on('click',e=>{if(picking){const f=$('editForm');f.lat.value=e.latlng.lat.toFixed(6);f.lng.value=e.latlng.lng.toFixed(6);endPick()}});
+}else{note.textContent='지도 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하십시오.';note.style.display='block'}
+
+// 화면 전환: 기본은 일정표, 선택적으로 분할 또는 지도
+const UIKEY='travel-planner-view';let view='list';
+try{view=localStorage.getItem(UIKEY)||'list'}catch(e){}
+if(!['list','split','map'].includes(view))view='list';
+function setView(v,keep){view=v;$('app').dataset.v=v;
+  document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  if(!keep)try{localStorage.setItem(UIKEY,v)}catch(e){}
+  if(map&&v!=='list')setTimeout(()=>{map.invalidateSize();drawMap(true)},30)}
+document.querySelector('.views').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
+function drawMap(fit){
+  if(!map)return;layer.clearLayers();markers={};
+  const pts=day().stops.filter(has);
+  pts.forEach(p=>{const n=day().stops.indexOf(p)+1;
+    const m=L.marker([+p.lat,+p.lng],{icon:L.divIcon({className:'',html:`<div class="mpin" data-id="${p.id}"><span>${n}</span></div>`,iconSize:[28,28],iconAnchor:[14,28]})})
+      .bindTooltip(esc(p.name),{direction:'top',offset:[0,-28]}).on('click',()=>focusStop(p.id,false)).addTo(layer);
+    markers[p.id]=m});
+  if(pts.length>1)L.polyline(pts.map(p=>[+p.lat,+p.lng]),{color:'#ff5a4e',weight:4,opacity:.85,dashArray:'8 8'}).addTo(layer);
+  if(fit&&pts.length)map.fitBounds(L.latLngBounds(pts.map(p=>[+p.lat,+p.lng])),{padding:[40,40],maxZoom:16});
+}
+function focusStop(id,pan){
+  document.querySelectorAll('.mpin').forEach(e=>e.classList.toggle('on',e.dataset.id===id));
+  if(pan&&view==='list'){setView('split');setTimeout(()=>focusStop(id,true),80);return}
+  if(pan&&markers[id])map.setView(markers[id].getLatLng(),Math.max(map.getZoom(),15));
+  if(!pan){const el=document.querySelector(`.stop[data-id="${id}"]`);el&&el.scrollIntoView({behavior:'smooth',block:'center'})}
+}
+
+function render(fit=true){
+  $('title').value=S.title||'';
+  $('days').innerHTML=S.days.map((d,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===S.cur}">${esc(d.label||`${i+1}일차`)}</button>`).join('');
+  document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
+  const st=day().stops;
+  if(!st.length){$('list').innerHTML='<p class="empty">아직 장소가 없습니다. 아래 버튼으로 첫 장소를 추가하십시오.</p>';drawMap(fit);return}
+  let h='';
+  st.forEach((p,i)=>{
+    if(i>0){const a=st[i-1];
+      if(has(a)&&has(p)){const km=hav({lat:+a.lat,lng:+a.lng},{lat:+p.lat,lng:+p.lng});
+        h+=`<div class="leg"><span class="est">${fmtKm(km)} · ${MODES[S.mode].t} 약 ${fmtMin(est(km,S.mode))}</span>
+          <a href="${esc(naver(a,p,S.mode))}">네이버 길찾기</a><a href="${esc(kakao(p))}" target="_blank" rel="noopener">카카오 길찾기</a></div>`}
+      else h+=`<div class="leg">위치를 넣으면 이동 시간이 보입니다</div>`}
+    const info=[p.addr&&`주소: ${esc(p.addr)}`,p.hours&&`운영시간: ${esc(p.hours)}`].filter(Boolean).join('<br>');
+    const srcLine=(p.src||p.checked)?`<br>출처: ${p.src?`<a href="${esc(p.src)}" target="_blank" rel="noopener">${esc(p.src.replace(/^https?:\/\//,'').slice(0,40))}</a>`:'미기재'}${p.checked?` · ${esc(p.checked)} 확인`:''}`:'';
+    h+=`<article class="stop" data-id="${p.id}">
+      <div class="time">${esc(p.time||'--:--')}${p.stay?`<small>~${esc(addMin(p.time,p.stay))}</small>`:''}</div>
+      <div class="body">
+        <div class="nm"><span class="pin">${i+1}</span><b>${esc(p.name)}</b></div>
+        ${p.memo?`<p class="memo">${esc(p.memo)}</p>`:''}
+        ${(info||srcLine)?`<div class="info">${info}${srcLine}</div>`:''}
+        <div class="acts">
+          <button type="button" data-a="map" data-id="${p.id}" ${has(p)?'':'disabled'}>지도</button>
+          <button type="button" data-a="up" data-id="${p.id}" ${i?'':'disabled'} aria-label="위로">▲</button>
+          <button type="button" data-a="down" data-id="${p.id}" ${i<st.length-1?'':'disabled'} aria-label="아래로">▼</button>
+          <button type="button" data-a="edit" data-id="${p.id}">편집</button>
+        </div></div></article>`});
+  $('list').innerHTML=h;drawMap(fit);
+}
+
+// 편집 시트
+let editing=null,picking=false;
+const f=$('editForm'),FIELDS=['name','time','stay','memo','lat','lng','addr','hours','src','checked'];
+function openEdit(id){
+  editing=id;const p=day().stops.find(s=>s.id===id)||{};
+  FIELDS.forEach(k=>f[k].value=p[k]??'');
+  $('q').value=p.name||'';$('qRes').innerHTML='';syncQ();
+  $('eh').textContent=id?'장소 편집':'장소 추가';$('delBtn').style.display=id?'':'none';
+  $('editSheet').classList.add('open');setTimeout(()=>f.name.focus(),50);
+}
+const closeEdit=()=>{$('editSheet').classList.remove('open');editing=null};
+let viewBeforePick=null;
+function startPick(){picking=true;if(view==='list'){viewBeforePick='list';setView('map',true)}$('editSheet').classList.remove('open');$('pickBar').style.display='flex'}
+function endPick(){picking=false;if(viewBeforePick){setView(viewBeforePick,true);viewBeforePick=null}$('pickBar').style.display='none';$('editSheet').classList.add('open')}
+f.addEventListener('submit',e=>{e.preventDefault();
+  const v={};FIELDS.forEach(k=>v[k]=f[k].value.trim());
+  v.lat=v.lat===''?'':+v.lat;v.lng=v.lng===''?'':+v.lng;v.stay=v.stay===''?'':+v.stay;
+  const st=day().stops;
+  if(editing){Object.assign(st.find(s=>s.id===editing),v)}else{st.push({id:uid(),...v})}
+  if(v.time)st.sort((a,b)=>(a.time||'99')<(b.time||'99')?-1:(a.time||'99')>(b.time||'99')?1:0);
+  save();closeEdit();render(true)});
+$('cancelBtn').onclick=closeEdit;
+$('delBtn').onclick=()=>{const st=day().stops;const i=st.findIndex(s=>s.id===editing);if(i>-1)st.splice(i,1);save();closeEdit();render(true)};
+// 상호명 검색: OpenStreetMap Nominatim (키 불필요, 이용정책상 초당 1회 이하, 자동완성 금지 → 버튼을 눌렀을 때만 검색)
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const qCache={};let qLast=0,qHits=[];
+function syncQ(){const q=encodeURIComponent($('q').value.trim());
+  $('qNaver').href=q?`https://map.naver.com/p/search/${q}`:'https://map.naver.com';
+  $('qKakao').href=q?`https://map.kakao.com/link/search/${q}`:'https://map.kakao.com'}
+$('q').addEventListener('input',syncQ);
+// 1순위 Nominatim, 실패하면 Photon(komoot, 같은 OSM 데이터, 키 불필요)으로 다시 시도
+async function geoNominatim(q){const u=new URL('https://nominatim.openstreetmap.org/search');
+  const P={q,format:'jsonv2',limit:'6','accept-language':'ko'};
+  if(map){const b=map.getBounds().pad(2);P.viewbox=[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(x=>x.toFixed(4)).join(',')}
+  Object.entries(P).forEach(([k,v])=>u.searchParams.set(k,v));
+  const res=await fetch(u);if(!res.ok)throw new Error(res.status);
+  return (await res.json()).map(h=>({name:h.name||h.display_name.split(',')[0],addr:h.display_name,lat:+h.lat,lng:+h.lon,src:`https://www.openstreetmap.org/${h.osm_type}/${h.osm_id}`}))}
+async function geoPhoton(q){const u=new URL('https://photon.komoot.io/api/');u.searchParams.set('q',q);u.searchParams.set('limit','6');
+  if(map){const c=map.getCenter();u.searchParams.set('lat',c.lat.toFixed(4));u.searchParams.set('lon',c.lng.toFixed(4))}
+  const res=await fetch(u);if(!res.ok)throw new Error(res.status);
+  const T={N:'node',W:'way',R:'relation'};
+  return (await res.json()).features.map(ft=>{const p=ft.properties,[lng,lat]=ft.geometry.coordinates;
+    const addr=[p.name,p.housenumber&&p.street?p.street+' '+p.housenumber:p.street,p.locality,p.district,p.city,p.state,p.country].filter((x,i,a)=>x&&a.indexOf(x)===i).join(', ');
+    return{name:p.name||p.street||addr.split(',')[0],addr,lat,lng,src:`https://www.openstreetmap.org/${T[p.osm_type]||'node'}/${p.osm_id}`}})}
+async function search(){
+  const q=$('q').value.trim(),out=$('qRes');if(!q){out.innerHTML='<p>검색어를 입력하십시오.</p>';return}
+  const wait=1100-(Date.now()-qLast);if(wait>0){out.innerHTML='<p>잠시 후 다시 눌러 주십시오.</p>';return}
+  qLast=Date.now();out.innerHTML='<p>검색 중…</p>';
+  let r=qCache[q];
+  if(!r){try{r=await geoNominatim(q)}catch(e1){try{r=await geoPhoton(q)}catch(e2){r=null}}if(r)qCache[q]=r}
+  if(!r){const local=/^(content|file):$/.test(location.protocol);
+    out.innerHTML=local?'<p>검색 서버에 연결하지 못했습니다. 카카오톡·파일 앱에서 내려받은 파일(content://, file:// 주소)로 열면 휴대폰 브라우저가 외부 검색 요청을 막을 수 있습니다. https:// 로 시작하는 주소로 앱을 열어 주십시오. 그동안에는 아래 네이버지도·카카오맵으로 확인하신 뒤 지도에서 위치를 골라 주십시오.</p>'
+      :'<p>검색 서버에 연결하지 못했습니다. 인터넷 연결을 확인하신 뒤 다시 눌러 주십시오. Claude 화면 안에서 연 경우에는 외부 연결이 막혀 있어 검색이 되지 않습니다.</p>';return}
+  qHits=r;
+  out.innerHTML=r.length?r.map((h,i)=>`<button type="button" data-h="${i}"><b>${esc(h.name)}</b><span>${esc(h.addr)}</span></button>`).join(''):
+    '<p>검색 결과가 없습니다. 다른 이름(지점명, 영문명)으로 찾아보시거나 아래 네이버지도·카카오맵에서 확인해 주십시오.</p>';
+}
+$('qBtn').onclick=search;
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
+$('qRes').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b)return;const h=qHits[+b.dataset.h];
+  f.name.value=h.name;f.lat.value=h.lat.toFixed(6);f.lng.value=h.lng.toFixed(6);
+  f.addr.value=h.addr;f.src.value=h.src;f.checked.value=today();
+  $('qRes').innerHTML=`<p>“${esc(f.name.value)}” 위치를 넣었습니다. 운영시간은 따로 확인이 필요합니다.</p>`});
+$('pickBtn').onclick=startPick;$('pickCancel').onclick=endPick;
+$('addBtn').onclick=()=>openEdit(null);
+
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;
+  const st=day().stops,i=st.findIndex(s=>s.id===b.dataset.id);
+  if(b.dataset.a==='edit')openEdit(b.dataset.id);
+  else if(b.dataset.a==='map')focusStop(b.dataset.id,true);
+  else{const j=b.dataset.a==='up'?i-1:i+1;[st[i],st[j]]=[st[j],st[i]];save();render(false)}});
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cur=+b.dataset.i;save();render(true)});
+document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;S.mode=b.dataset.m;save();render(false)});
+$('title').addEventListener('change',e=>{S.title=e.target.value;save()});
+
+// 데이터 시트 (복사·불러오기·날짜 관리)
+const msg=t=>$('dataMsg').textContent=t;
+function openData(){$('dataTxt').value=JSON.stringify(S,null,1);$('dayLabel').value=day().label||'';msg('');$('dataSheet').classList.add('open')}
+$('dataBtn').onclick=openData;
+$('dataClose').onclick=()=>{$('dataSheet').classList.remove('open');render(false)};
+$('dayLabel').addEventListener('change',e=>{day().label=e.target.value;save();render(false)});
+$('dayAdd').onclick=()=>{S.days.push({id:uid(),label:`${S.days.length+1}일차`,stops:[]});S.cur=S.days.length-1;save();openData();msg('날짜를 추가했습니다.')};
+$('dayDel').onclick=()=>{if(S.days.length<2){msg('날짜가 하나뿐이라 지울 수 없습니다.');return}
+  if($('dayDel').dataset.c!=='1'){$('dayDel').dataset.c='1';$('dayDel').textContent='한 번 더 누르면 삭제';return}
+  $('dayDel').dataset.c='';$('dayDel').textContent='이 날짜 삭제';S.days.splice(S.cur,1);S.cur=0;save();openData();msg('날짜를 삭제했습니다.')};
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('dataTxt').value);msg('복사했습니다.')}catch(e){$('dataTxt').select();msg('자동 복사가 막혀 있습니다. 선택된 글을 길게 눌러 복사하십시오.')}};
+$('importBtn').onclick=()=>{try{const n=JSON.parse($('dataTxt').value);
+  if(!Array.isArray(n.days)||!n.days.length)throw 0;
+  n.days.forEach(d=>{d.id=d.id||uid();d.stops=(d.stops||[]).map(s=>({id:s.id||uid(),...s}))});
+  n.cur=0;n.mode=MODES[n.mode]?n.mode:'walk';S=n;save();$('dataSheet').classList.remove('open');render(true)}
+  catch(e){msg('형식이 맞지 않습니다. 복사한 내용을 그대로 붙여 넣어 주십시오.')}};
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking)endPick();else{closeEdit();$('dataSheet').classList.remove('open')}}});
+setView(view,true);
+render(true);
+}
+</script>
+</body>
+</html>
