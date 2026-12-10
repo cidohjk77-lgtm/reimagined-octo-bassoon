@@ -103,6 +103,34 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
 #qRes button b{display:block;font-size:15px}
 #qRes button span{color:var(--mute);font-size:12px}
 #qRes p{font-size:13px;color:var(--mute);margin:8px 0 0}
+/* 대안 트리 */
+.altb{font-size:13px;color:var(--sea);background:var(--seaf);padding:0 10px;min-height:36px;font-weight:500}
+.tag{display:inline-block;font-size:11px;color:var(--sea);background:var(--seaf);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;font-weight:500}
+.sheet .tbox{min-height:70dvh}
+.thead{display:flex;align-items:center;gap:8px;position:sticky;top:-18px;background:var(--bg);padding:6px 0 8px;z-index:2}
+.thead h2{flex:1;margin:0}
+.thead button{background:var(--card);padding:0 14px}
+.trunk{position:relative}
+.tn{position:relative;margin-top:10px}
+.tc{background:var(--card);border-radius:12px;padding:8px 10px;border:2px solid transparent}
+.tn.main>.tc{border-color:var(--sea)}
+.tn.alt>.tc{border:2px dashed var(--line)}
+.tn.then>.tc{border:2px dotted var(--line)}
+.tt{display:flex;gap:8px;align-items:flex-start}
+.tt .pin{margin-top:1px}
+.tt .pin.g{background:var(--mute)}
+.tt b{flex:1;font-size:15px;line-height:1.35}
+.tt small{color:var(--mute);font-size:12px;white-space:nowrap}
+.tk{font-size:12px;color:var(--mute);margin:2px 0 0 32px}
+.ta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ta button{min-height:36px;padding:0 10px;font-size:13px;color:var(--sea);background:var(--bg)}
+.ta button.go{background:var(--sea);color:var(--bg);font-weight:700}
+.trunk>.tn.main+.tn.main::before{content:'';position:absolute;left:22px;top:-12px;height:12px;border-left:3px solid var(--sea)}
+.br{margin-left:12px;padding-left:12px;border-left:2px dashed var(--line)}
+.br>.tn::before{content:'';position:absolute;left:-12px;top:20px;width:10px;border-top:2px dashed var(--line)}
+.br>.lbl,.ch>.lbl{font-size:12px;color:var(--mute);margin-top:6px}
+.ch{margin-left:12px;padding-left:12px;border-left:2px dotted var(--line)}
+#treeMsg{font-size:13px;color:var(--sea);min-height:1.2em;margin:4px 0 0}
 @media (prefers-reduced-motion:no-preference){.sheet form,.sheet .box{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
 </style>
 </head>
@@ -122,6 +150,7 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
     <header>
       <div class="trow">
         <input id="title" aria-label="여행 이름" value="여행일정">
+        <button class="tool" id="treeBtn" type="button">대안 트리</button>
         <button class="tool" id="dataBtn" type="button">데이터</button>
       </div>
       <div class="days" id="days"></div>
@@ -135,6 +164,15 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
     <button class="fab" id="addBtn" type="button"aria-label="장소 추가">+ 추가</button>
   </section>
 </main>
+
+<div class="sheet" id="treeSheet" role="dialog" aria-modal="true" aria-labelledby="th">
+  <div class="box tbox">
+    <div class="thead"><h2 id="th">대안 트리</h2><button type="button" id="treeClose">닫기</button></div>
+    <p class="hint">굵은 테두리가 지금 일정입니다. 어떤 곳에 못 가게 될 때를 대비해 “+ 대안”으로 대신 갈 곳을 미리 정해 두고, 대안 뒤에 “+ 이어서”로 다음 행선지를 연결할 수 있습니다. “이 경로로 전환”을 누르면 일정이 그 대안으로 바뀌고, 원래 장소는 대안으로 남아 언제든 되돌릴 수 있습니다.</p>
+    <p id="treeMsg" aria-live="polite"></p>
+    <div class="trunk" id="tree"></div>
+  </div>
+</div>
 
 <div class="sheet" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="eh">
   <form id="editForm">
@@ -257,6 +295,11 @@ function drawMap(fit){
     const m=L.marker([+p.lat,+p.lng],{icon:L.divIcon({className:'',html:`<div class="mpin" data-id="${p.id}"><span>${n}</span></div>`,iconSize:[28,28],iconAnchor:[14,28]})})
       .bindTooltip(esc(p.name),{direction:'top',offset:[0,-28]}).on('click',()=>focusStop(p.id,false)).addTo(layer);
     markers[p.id]=m});
+  const altPin=(n,from)=>{if(has(n)){L.circleMarker([+n.lat,+n.lng],{radius:7,color:'#ffffff',weight:2,fillColor:'#7a8c97',fillOpacity:.95})
+      .bindTooltip('대안: '+esc(n.name),{direction:'top'}).addTo(layer);
+      if(from&&has(from))L.polyline([[+from.lat,+from.lng],[+n.lat,+n.lng]],{color:'#7a8c97',weight:2,opacity:.7,dashArray:'3 6'}).addTo(layer)}
+    (n.alts||[]).forEach(a=>altPin(a,n));let prev=n;(n.then||[]).forEach(t=>{altPin(t,prev);prev=t})};
+  day().stops.forEach(p=>(p.alts||[]).forEach(a=>altPin(a,p)));
   if(pts.length>1)L.polyline(pts.map(p=>[+p.lat,+p.lng]),{color:'#ff5a4e',weight:4,opacity:.85,dashArray:'8 8'}).addTo(layer);
   if(fit&&pts.length)map.fitBounds(L.latLngBounds(pts.map(p=>[+p.lat,+p.lng])),{padding:[40,40],maxZoom:16});
 }
@@ -285,7 +328,7 @@ function render(fit=true){
     h+=`<article class="stop" data-id="${p.id}">
       <div class="time">${esc(p.time||'--:--')}${p.stay?`<small>~${esc(addMin(p.time,p.stay))}</small>`:''}</div>
       <div class="body">
-        <div class="nm"><span class="pin">${i+1}</span><b>${esc(p.name)}</b></div>
+        <div class="nm"><span class="pin">${i+1}</span><b>${esc(p.name)}${p.grp?'<span class="tag">대안 경로</span>':''}</b></div>
         ${p.memo?`<p class="memo">${esc(p.memo)}</p>`:''}
         ${(info||srcLine)?`<div class="info">${info}${srcLine}</div>`:''}
         <div class="acts">
@@ -293,33 +336,98 @@ function render(fit=true){
           <button type="button" data-a="up" data-id="${p.id}" ${i?'':'disabled'} aria-label="위로">▲</button>
           <button type="button" data-a="down" data-id="${p.id}" ${i<st.length-1?'':'disabled'} aria-label="아래로">▼</button>
           <button type="button" data-a="edit" data-id="${p.id}">편집</button>
+          <button type="button" class="altb" data-a="tree" data-id="${p.id}">${p.alts&&p.alts.length?`대안 ${p.alts.length}곳`:'+ 대안'}</button>
         </div></div></article>`});
   $('list').innerHTML=h;drawMap(fit);
 }
 
 // 편집 시트
+// 장소 찾기: 일정(main) · 대안(alt) · 대안 뒤 이어지는 곳(then)을 모두 뒤짐
+function locate(id,arr=day().stops,kind='main',parent=null){
+  for(const n of arr){if(n.id===id)return{node:n,arr,kind,parent};
+    const r=(n.alts&&locate(id,n.alts,'alt',n))||(n.then&&locate(id,n.then,'then',n));if(r)return r}
+  return null}
+const treeOpen=()=>$('treeSheet').classList.contains('open');
+function refresh(fit){render(fit);if(treeOpen())renderTree()}
+
+// 편집 시트. ctx = {mode:'edit'|'main'|'alt'|'then', id(편집 대상 또는 기준 장소)}
 let editing=null,picking=false;
 const f=$('editForm'),FIELDS=['name','time','stay','memo','lat','lng','addr','hours','src','checked'];
-function openEdit(id){
-  editing=id;const p=day().stops.find(s=>s.id===id)||{};
+function openEdit(id,mode){
+  mode=mode||(id?'edit':'main');editing={mode,id};
+  const L=id?locate(id):null,p=mode==='edit'&&L?L.node:{};
   FIELDS.forEach(k=>f[k].value=p[k]??'');
   $('q').value=p.name||'';$('qRes').innerHTML='';syncQ();
-  $('eh').textContent=id?'장소 편집':'장소 추가';$('delBtn').style.display=id?'':'none';
+  const base=L?L.node.name:'';
+  $('eh').textContent=mode==='edit'?(L&&L.kind!=='main'?'대안 장소 편집':'장소 편집'):mode==='alt'?`“${base}” 대신 갈 곳`:mode==='then'?`“${base}” 다음에 갈 곳`:'장소 추가';
+  f.time.placeholder=mode==='alt'&&L?L.node.time||'':'';
+  const del=$('delBtn');del.dataset.c='';del.textContent='삭제';del.style.display=mode==='edit'?'':'none';
   $('editSheet').classList.add('open');setTimeout(()=>f.name.focus(),50);
 }
 const closeEdit=()=>{$('editSheet').classList.remove('open');editing=null};
-let viewBeforePick=null;
-function startPick(){picking=true;if(view==='list'){viewBeforePick='list';setView('map',true)}$('editSheet').classList.remove('open');$('pickBar').style.display='flex'}
-function endPick(){picking=false;if(viewBeforePick){setView(viewBeforePick,true);viewBeforePick=null}$('pickBar').style.display='none';$('editSheet').classList.add('open')}
-f.addEventListener('submit',e=>{e.preventDefault();
+let viewBeforePick=null,treeBeforePick=false;
+function startPick(){picking=true;treeBeforePick=treeOpen();$('treeSheet').classList.remove('open');if(view==='list'){viewBeforePick='list';setView('map',true)}$('editSheet').classList.remove('open');$('pickBar').style.display='flex'}
+function endPick(){picking=false;if(viewBeforePick){setView(viewBeforePick,true);viewBeforePick=null}$('pickBar').style.display='none';if(treeBeforePick)$('treeSheet').classList.add('open');treeBeforePick=false;$('editSheet').classList.add('open')}
+const byTime=(a,b)=>(a.time||'99')<(b.time||'99')?-1:(a.time||'99')>(b.time||'99')?1:0;
+f.addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   const v={};FIELDS.forEach(k=>v[k]=f[k].value.trim());
   v.lat=v.lat===''?'':+v.lat;v.lng=v.lng===''?'':+v.lng;v.stay=v.stay===''?'':+v.stay;
-  const st=day().stops;
-  if(editing){Object.assign(st.find(s=>s.id===editing),v)}else{st.push({id:uid(),...v})}
-  if(v.time)st.sort((a,b)=>(a.time||'99')<(b.time||'99')?-1:(a.time||'99')>(b.time||'99')?1:0);
-  save();closeEdit();render(true)});
+  const st=day().stops,{mode,id}=editing,L=id?locate(id):null;
+  if(mode==='edit'&&L){Object.assign(L.node,v);if(L.kind==='main'&&v.time)st.sort(byTime)}
+  else if(mode==='alt'&&L){(L.node.alts=L.node.alts||[]).push({id:uid(),...v})}
+  else if(mode==='then'&&L){const n={id:uid(),...v};
+    if(L.kind==='then')L.arr.splice(L.arr.indexOf(L.node)+1,0,n);else(L.node.then=L.node.then||[]).push(n)}
+  else{st.push({id:uid(),...v});if(v.time)st.sort(byTime)}
+  save();closeEdit();refresh(true)});
 $('cancelBtn').onclick=closeEdit;
-$('delBtn').onclick=()=>{const st=day().stops;const i=st.findIndex(s=>s.id===editing);if(i>-1)st.splice(i,1);save();closeEdit();render(true)};
+$('delBtn').onclick=()=>{if(!editing)return;const L=locate(editing.id),b=$('delBtn');if(!L){closeEdit();return}
+  const kids=(L.node.alts||[]).length+(L.node.then||[]).length;
+  if(kids&&b.dataset.c!=='1'){b.dataset.c='1';b.textContent=`딸린 대안 ${kids}곳도 함께 삭제됩니다. 한 번 더 누르십시오`;return}
+  L.arr.splice(L.arr.indexOf(L.node),1);save();closeEdit();refresh(true)};
+
+// 대안으로 전환: B(일정) 자리에 X(B의 대안)를 넣고, B는 X의 대안으로 보관 → 언제든 되돌릴 수 있음
+function doSwap(B,X){
+  let st=day().stops;
+  const pulled=st.filter(s=>s.grp&&s.grp===B.id);   // B가 대안이던 시절 함께 들어온 '이어서' 장소들은 B에게 되돌림
+  if(pulled.length){st=day().stops=st.filter(s=>!pulled.includes(s))}
+  const i=st.indexOf(B);
+  const {grp,...bRest}=B,orig={...bRest,alts:(B.alts||[]).filter(a=>a!==X)};
+  if(pulled.length)orig.then=pulled.map(({grp,...r})=>r);
+  const {then:xThen,...xRest}=X,nm={...xRest,time:X.time||B.time,alts:[orig,...(X.alts||[])]};
+  if(grp)nm.grp=grp;
+  st.splice(i,1,nm,...(xThen||[]).map(t=>({...t,grp:X.id})));
+}
+function ensureMain(id){
+  const L=locate(id);if(!L||L.kind==='main')return;
+  ensureMain(L.parent.id);                            // 윗단계부터 차례로 일정에 올림
+  if(L.kind==='then')return;                          // 주인 대안이 일정에 오르면 함께 들어옴
+  const P=locate(L.parent.id),X=locate(id);
+  if(P&&X&&P.kind==='main')doSwap(P.node,X.node);
+}
+function switchTo(id){const n=locate(id);if(!n)return;ensureMain(id);save();refresh(true);
+  $('treeMsg').textContent=`일정을 “${n.node.name}” 경로로 바꾸었습니다. 원래 장소는 대안으로 남아 있습니다.`}
+
+// 트리 그리기
+const tTime=n=>n.time?`<small>${esc(n.time)}</small>`:'';
+function nodeHtml(n,kind,idx,num){
+  const label=kind==='main'?`<span class="pin">${num}</span>`:`<span class="pin g">${kind==='alt'?'대':'→'}</span>`;
+  const acts=kind==='main'
+    ?`<button type="button" data-t="alt" data-id="${n.id}">+ 대안</button><button type="button" data-t="edit" data-id="${n.id}">편집</button>`
+    :`<button type="button" class="go" data-t="go" data-id="${n.id}">이 경로로 전환</button><button type="button" data-t="alt" data-id="${n.id}">+ 대안</button><button type="button" data-t="then" data-id="${n.id}">+ 이어서</button><button type="button" data-t="edit" data-id="${n.id}">편집</button>`;
+  let h=`<div class="tn ${kind}"><div class="tc"><div class="tt">${label}<b>${esc(n.name)}${n.grp&&kind==='main'?'<span class="tag">대안 경로</span>':''}</b>${tTime(n)}</div>
+    ${n.memo?`<p class="tk">${esc(n.memo.split('\n')[0].slice(0,60))}</p>`:''}<div class="ta">${acts}</div></div>`;
+  if(n.alts&&n.alts.length)h+=`<div class="br"><div class="lbl">“${esc(n.name)}”에 못 가면</div>${n.alts.map((a,j)=>nodeHtml(a,'alt',j)).join('')}</div>`;
+  if(n.then&&n.then.length)h+=`<div class="ch"><div class="lbl">이어서 갈 곳</div>${n.then.map((t,j)=>nodeHtml(t,'then',j)).join('')}</div>`;
+  return h+'</div>'}
+function renderTree(){
+  const st=day().stops;$('th').textContent=`대안 트리 · ${day().label||''}`;
+  $('tree').innerHTML=st.length?st.map((n,i)=>nodeHtml(n,'main',i,i+1)).join(''):'<p class="empty">먼저 일정에 장소를 추가하십시오.</p>'}
+function openTree(focusId){$('treeMsg').textContent='';renderTree();$('treeSheet').classList.add('open');
+  if(focusId)setTimeout(()=>{const b=$('tree').querySelector(`[data-id="${focusId}"]`);b&&b.closest('.tn').scrollIntoView({block:'start'})},40)}
+$('treeBtn').onclick=()=>openTree();
+$('treeClose').onclick=()=>$('treeSheet').classList.remove('open');
+$('tree').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;const t=b.dataset.t,id=b.dataset.id;
+  if(t==='go')switchTo(id);else openEdit(id,t)});
 // 상호명 검색: OpenStreetMap Nominatim (키 불필요, 이용정책상 초당 1회 이하, 자동완성 금지 → 버튼을 눌렀을 때만 검색)
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const qCache={};let qLast=0,qHits=[];
@@ -366,6 +474,7 @@ $('addBtn').onclick=()=>openEdit(null);
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;
   const st=day().stops,i=st.findIndex(s=>s.id===b.dataset.id);
   if(b.dataset.a==='edit')openEdit(b.dataset.id);
+  else if(b.dataset.a==='tree'){if(st[i].alts&&st[i].alts.length)openTree(b.dataset.id);else{openTree(b.dataset.id);openEdit(b.dataset.id,'alt')}}
   else if(b.dataset.a==='map')focusStop(b.dataset.id,true);
   else{const j=b.dataset.a==='up'?i-1:i+1;[st[i],st[j]]=[st[j],st[i]];save();render(false)}});
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cur=+b.dataset.i;save();render(true)});
@@ -385,11 +494,12 @@ $('dayDel').onclick=()=>{if(S.days.length<2){msg('날짜가 하나뿐이라 지�
 $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('dataTxt').value);msg('복사했습니다.')}catch(e){$('dataTxt').select();msg('자동 복사가 막혀 있습니다. 선택된 글을 길게 눌러 복사하십시오.')}};
 $('importBtn').onclick=()=>{try{const n=JSON.parse($('dataTxt').value);
   if(!Array.isArray(n.days)||!n.days.length)throw 0;
-  n.days.forEach(d=>{d.id=d.id||uid();d.stops=(d.stops||[]).map(s=>({id:s.id||uid(),...s}))});
+  const fix=a=>(a||[]).map(s=>{const o={...s,id:s.id||uid()};if(s.alts)o.alts=fix(s.alts);if(s.then)o.then=fix(s.then);return o});
+  n.days.forEach(d=>{d.id=d.id||uid();d.stops=fix(d.stops)});
   n.cur=0;n.mode=MODES[n.mode]?n.mode:'walk';S=n;save();$('dataSheet').classList.remove('open');render(true)}
   catch(e){msg('형식이 맞지 않습니다. 복사한 내용을 그대로 붙여 넣어 주십시오.')}};
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking)endPick();else{closeEdit();$('dataSheet').classList.remove('open')}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking)endPick();else{if($('editSheet').classList.contains('open'))closeEdit();else{$('treeSheet').classList.remove('open');$('dataSheet').classList.remove('open')}}}});
 setView(view,true);
 render(true);
 }
