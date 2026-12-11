@@ -1,6 +1,6 @@
 // 앱 화면(HTML·아이콘·Leaflet·글꼴)만 저장해 인터넷이 약해도 열리게 함.
 // 장소 검색(카카오/Nominatim/Photon)과 지도 타일은 저장하지 않고 항상 인터넷에서 받음.
-const V='travel-v4';
+const V='travel-v5';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
