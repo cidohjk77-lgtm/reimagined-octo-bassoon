@@ -99,6 +99,10 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
 .srow{display:flex;gap:8px;align-items:center}
 .srow input{flex:1}
 .srow button{flex:none;background:var(--sea);color:var(--bg);font-weight:700;padding:0 16px;margin-top:4px}
+.hrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.hrow #hereBtn{background:var(--bg);color:var(--sea);font-weight:700;padding:0 14px;min-height:38px}
+.hrow label{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}
+.hrow label input{width:auto;margin:0}
 #qRes button{display:block;width:100%;text-align:left;background:var(--bg);margin-top:6px;padding:8px 12px;font-size:14px;line-height:1.4}
 #qRes button b{display:block;font-size:15px}
 #qRes button span{color:var(--mute);font-size:12px}
@@ -181,8 +185,9 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
     <div class="srch">
       <label for="q">상호명·장소 검색</label>
       <div class="srow"><input id="q" enterkeyhint="search" placeholder="예: 광장시장, 경복궁" autocomplete="off"><button type="button" id="qBtn">검색</button></div>
+      <div class="hrow"><button type="button" id="hereBtn">📍 현재 위치</button><label id="qNearL" hidden><input type="checkbox" id="qNear"> 현재 위치 주변부터 검색</label></div>
       <div id="qRes" aria-live="polite"></div>
-      <p class="hint">카카오 장소검색 결과를 먼저 보여 드리고, 없으면 오픈스트리트맵(Nominatim, Photon)에서 찾습니다. 그래도 없으면 <a id="qNaver" href="https://map.naver.com" target="_blank" rel="noopener">네이버지도</a>나 <a id="qKakao" href="https://map.kakao.com" target="_blank" rel="noopener">카카오맵</a>에서 확인하신 뒤 지도에서 위치를 고르시거나, Claude에게 맡겨 주십시오.</p>
+      <p class="hint">‘현재 위치’를 누르시면 지금 계신 곳을 한국어 주소와 함께 장소로 넣을 수 있고, 이후 검색은 가까운 순으로 보여 드립니다. 카카오 장소검색 결과를 먼저 보여 드리고, 없으면 오픈스트리트맵(Nominatim, Photon)에서 찾습니다. 그래도 없으면 <a id="qNaver" href="https://map.naver.com" target="_blank" rel="noopener">네이버지도</a>나 <a id="qKakao" href="https://map.kakao.com" target="_blank" rel="noopener">카카오맵</a>에서 확인하신 뒤 지도에서 위치를 고르시거나, Claude에게 맡겨 주십시오.</p>
     </div>
     <label>장소 이름<input name="name" required></label>
     <div class="two">
@@ -444,8 +449,36 @@ function kakaoReady(){if(!KAKAO_KEY)return Promise.reject(new Error('nokey'));
 const within=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
 async function geoKakao(q){const ps=await within(kakaoReady(),8000).catch(e=>{throw new Error(e.message==='timeout'?'SDK 응답 없음(도메인 등록 확인 필요)':e.message)});
   return within(new Promise((ok,no)=>ps.keywordSearch(q,(d,st)=>{const S=window.kakao.maps.services.Status;
-    if(st===S.OK)ok(d.map(h=>({name:h.place_name,addr:h.road_address_name||h.address_name,cat:(h.category_name||'').split(' > ').pop(),lat:+h.y,lng:+h.x,src:h.place_url})));
-    else if(st===S.ZERO_RESULT)ok([]);else no(new Error('검색 거절됨(도메인 등록·카카오맵 사용 설정 확인 필요)'))},{size:15})),8000).catch(e=>{throw new Error(e.message==='timeout'?'검색 응답 없음':e.message)})}
+    if(st===S.OK)ok(d.map(h=>({name:h.place_name,addr:h.road_address_name||h.address_name,cat:[(h.category_name||'').split(' > ').pop(),h.distance?distTxt(+h.distance):''].filter(Boolean).join(' · '),lat:+h.y,lng:+h.x,src:h.place_url})));
+    else if(st===S.ZERO_RESULT)ok([]);else no(new Error('검색 거절됨(도메인 등록·카카오맵 사용 설정 확인 필요)'))},kOpt())),8000).catch(e=>{throw new Error(e.message==='timeout'?'검색 응답 없음':e.message)})}
+// 현재 위치: 브라우저 위치(Geolocation) → 카카오 좌표→주소 변환(실패하면 Nominatim 역지오코딩)
+let here=null;
+const nearOn=()=>!!(here&&$('qNear').checked);
+const distTxt=m=>m<1000?`${Math.round(m)}m`:`${(m/1000).toFixed(1)}km`;
+function kOpt(){const o={size:15};if(nearOn()){const M=window.kakao.maps;o.location=new M.LatLng(here.lat,here.lng);o.sort=M.services.SortBy.DISTANCE}return o}
+async function addrKakao(lat,lng){await within(kakaoReady(),8000);const S=window.kakao.maps.services,g=new S.Geocoder();
+  return within(new Promise((ok,no)=>g.coord2Address(lng,lat,(d,st)=>{
+    if(st===S.Status.OK&&d.length){const a=d[0],r=a.road_address;ok({addr:(r&&r.address_name)||(a.address&&a.address.address_name)||'',bld:(r&&r.building_name)||''})}
+    else if(st===S.Status.ZERO_RESULT)ok(null);else no(new Error('주소 변환 거절됨'))})),8000)}
+async function addrOSM(lat,lng){const u=new URL('https://nominatim.openstreetmap.org/reverse');
+  Object.entries({lat,lon:lng,format:'jsonv2','accept-language':'ko',zoom:'18'}).forEach(([k,v])=>u.searchParams.set(k,String(v)));
+  const res=await fetch(u);if(!res.ok)throw new Error(res.status);const j=await res.json();return j&&j.display_name?{addr:j.display_name,bld:j.name||''}:null}
+function showHere(){const h=here,out=$('qRes');
+  qHits=[{name:h.bld||'현재 위치',addr:h.addr||`${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}`,cat:`오차 약 ${distTxt(h.acc)}`,lat:h.lat,lng:h.lng,src:`https://map.kakao.com/link/map/${encodeURIComponent(h.bld||'현재 위치')},${h.lat},${h.lng}`}];
+  out.innerHTML=`<p>현재 위치 · 주소 출처: ${esc(h.from||'주소 변환 실패')}. 눌러서 이 장소로 넣으십시오.</p><button type="button" data-h="0"><b>📍 ${esc(qHits[0].name)}</b> <small>${esc(qHits[0].cat)}</small><span>${esc(qHits[0].addr)}</span></button>`}
+$('hereBtn').onclick=()=>{const out=$('qRes');
+  if(!navigator.geolocation){out.innerHTML='<p>이 브라우저는 위치 확인을 지원하지 않습니다.</p>';return}
+  if(!window.isSecureContext){out.innerHTML='<p>현재 위치는 https:// 주소로 연 앱에서만 쓸 수 있습니다. 카카오톡·파일 앱에서 연 파일이나 Claude 화면 안에서는 동작하지 않습니다.</p>';return}
+  out.innerHTML='<p>현재 위치 확인 중… (처음이면 브라우저가 위치 권한을 묻습니다)</p>';
+  navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude,lng=p.coords.longitude;
+    here={lat,lng,acc:p.coords.accuracy||0,addr:'',bld:'',from:''};out.innerHTML='<p>주소 확인 중…</p>';
+    let a=null;if(KAKAO_KEY){try{a=await addrKakao(lat,lng);if(a)here.from='카카오'}catch(e){}}
+    if(!a){try{a=await addrOSM(lat,lng);if(a)here.from='오픈스트리트맵'}catch(e){}}
+    if(a){here.addr=a.addr;here.bld=a.bld}
+    $('qNearL').hidden=false;$('qNear').checked=true;showHere()},
+  e=>{const M={1:'위치 권한이 거부되었습니다. 브라우저 주소창의 사이트 설정에서 위치 권한을 허용하신 뒤 다시 눌러 주십시오.',2:'위치를 확인하지 못했습니다. 휴대폰의 위치(GPS) 설정과 인터넷 연결을 확인해 주십시오.',3:'위치 확인 시간이 초과되었습니다. 다시 눌러 주십시오.'};
+    out.innerHTML=`<p>${M[e.code]||'위치를 확인하지 못했습니다.'}</p>`},
+  {enableHighAccuracy:true,timeout:15000,maximumAge:60000})};
 const hasKo=t=>/[\uac00-\ud7a3]/.test(t||'')?1:0;
 function syncQ(){const q=encodeURIComponent($('q').value.trim());
   $('qNaver').href=q?`https://map.naver.com/p/search/${q}`:'https://map.naver.com';
@@ -459,7 +492,7 @@ async function geoNominatim(q){const u=new URL('https://nominatim.openstreetmap.
   const res=await fetch(u);if(!res.ok)throw new Error(res.status);
   return (await res.json()).map(h=>({name:(h.namedetails&&h.namedetails['name:ko'])||h.name||h.display_name.split(',')[0],addr:h.display_name,lat:+h.lat,lng:+h.lon,src:`https://www.openstreetmap.org/${h.osm_type}/${h.osm_id}`}))}
 async function geoPhoton(q){const u=new URL('https://photon.komoot.io/api/');u.searchParams.set('q',q);u.searchParams.set('limit','6');
-  if(map){const c=map.getCenter();u.searchParams.set('lat',c.lat.toFixed(4));u.searchParams.set('lon',c.lng.toFixed(4))}
+  const c=nearOn()?here:(map&&map.getCenter());if(c){u.searchParams.set('lat',c.lat.toFixed(4));u.searchParams.set('lon',c.lng.toFixed(4))}
   const res=await fetch(u);if(!res.ok)throw new Error(res.status);
   const T={N:'node',W:'way',R:'relation'};
   return (await res.json()).features.map(ft=>{const p=ft.properties,[lng,lat]=ft.geometry.coordinates;
@@ -467,15 +500,16 @@ async function geoPhoton(q){const u=new URL('https://photon.komoot.io/api/');u.s
     return{name:p.name||p.street||addr.split(',')[0],addr,lat,lng,src:`https://www.openstreetmap.org/${T[p.osm_type]||'node'}/${p.osm_id}`}})}
 async function search(){
   const q=$('q').value.trim(),out=$('qRes');if(!q){out.innerHTML='<p>검색어를 입력하십시오.</p>';return}
-  let r=qCache[q];out.innerHTML='<p>검색 중…</p>';
+  const ck=nearOn()?`${q}@${here.lat.toFixed(3)},${here.lng.toFixed(3)}`:q;
+  let r=qCache[ck];out.innerHTML='<p>검색 중…</p>';
   // 1순위 카카오(키가 있을 때). 결과가 없거나 실패하면 오픈스트리트맵으로 넘어갑니다.
   let kNote='';
-  if(!r&&KAKAO_KEY){try{const k=await geoKakao(q);if(k.length){r=k;r.from='카카오';qCache[q]=r}else kNote='카카오 결과 없음'}catch(e){kNote='카카오 실패: '+e.message}}
+  if(!r&&KAKAO_KEY){try{const k=await geoKakao(q);if(k.length){r=k;r.from=nearOn()?'카카오 · 현재 위치에서 가까운 순':'카카오';qCache[ck]=r}else kNote='카카오 결과 없음'}catch(e){kNote='카카오 실패: '+e.message}}
   if(!r){const wait=1100-(Date.now()-qLast);if(wait>0){out.innerHTML='<p>잠시 후 다시 눌러 주십시오.</p>';return}qLast=Date.now()}
   // Nominatim이 오류이거나 결과가 없으면 Photon으로 한 번 더 찾습니다. 한글 이름이 있는 결과를 앞에 둡니다.
   if(!r){try{r=await geoNominatim(q)}catch(e1){r=null}
     if(!r||!r.length){try{const p=await geoPhoton(q);if(p.length||!r)r=p}catch(e2){}}
-    if(r){r=r.slice().sort((a,b)=>hasKo(b.name)-hasKo(a.name));r.from='오픈스트리트맵';if(!kNote)qCache[q]=r}}
+    if(r){r=r.slice().sort((a,b)=>hasKo(b.name)-hasKo(a.name));r.from='오픈스트리트맵';if(!kNote)qCache[ck]=r}}
   if(!r){const local=/^(content|file):$/.test(location.protocol);
     out.innerHTML=local?'<p>검색 서버에 연결하지 못했습니다. 카카오톡·파일 앱에서 내려받은 파일(content://, file:// 주소)로 열면 휴대폰 브라우저가 외부 검색 요청을 막을 수 있습니다. https:// 로 시작하는 주소로 앱을 열어 주십시오. 그동안에는 아래 네이버지도·카카오맵으로 확인하신 뒤 지도에서 위치를 골라 주십시오.</p>'
       :'<p>검색 서버에 연결하지 못했습니다. 인터넷 연결을 확인하신 뒤 다시 눌러 주십시오. Claude 화면 안에서 연 경우에는 외부 연결이 막혀 있어 검색이 되지 않습니다.</p>';return}
