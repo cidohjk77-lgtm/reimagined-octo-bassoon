@@ -87,6 +87,9 @@ label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
 input,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:4px}
 textarea{min-height:72px;resize:vertical}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.dlabel{margin:0 0 12px}
+.dhead{font-size:13px;font-weight:700;color:var(--sea);margin:14px 2px 6px}
+.dhead:first-child{margin-top:2px}
 .btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .btns button{padding:0 16px;background:var(--card)}
 .btns .pri{background:var(--sea);color:var(--bg);font-weight:700;margin-left:auto}
@@ -182,6 +185,7 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
 <div class="sheet" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="eh">
   <form id="editForm">
     <h2 id="eh">장소</h2>
+    <label class="dlabel">날짜<input name="date" type="date"></label>
     <div class="srch">
       <label for="q">상호명·장소 검색</label>
       <div class="srow"><input id="q" enterkeyhint="search" placeholder="예: 광장시장, 경복궁" autocomplete="off"><button type="button" id="qBtn">검색</button></div>
@@ -191,7 +195,7 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
     </div>
     <label>장소 이름<input name="name" required></label>
     <div class="two">
-      <label>도착 시각<input name="time" type="time"></label>
+      <label>도착 시각<input name="time" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="예: 1030 → 10:30"></label>
       <label>머무는 시간(분)<input name="stay" type="number" min="0" step="5" inputmode="numeric"></label>
     </div>
     <label>메모<textarea name="memo" placeholder="예약 번호, 꼭 먹을 메뉴 등"></textarea></label>
@@ -264,6 +268,19 @@ const est=(km,m)=>{const M=MODES[m];return Math.max(1,Math.round(km*M.f/M.v*60+M
 const fmtMin=n=>n>=60?`${Math.floor(n/60)}시간 ${n%60?n%60+'분':''}`.trim():`${n}분`;
 const fmtKm=k=>k<1?`${Math.round(k*1000)}m`:`${k.toFixed(1)}km`;
 const has=p=>Number.isFinite(+p.lat)&&Number.isFinite(+p.lng)&&p.lat!==''&&p.lng!=='';
+// 시각 직접 입력: "930"→09:30, "1030"→10:30, "9"→09:00, "9:5"→09:05. 잘못된 값은 null
+const normTime=t=>{t=String(t||'').trim();if(!t)return'';let h,m;
+  const c=t.match(/^(\d{1,2})\s*[:.\sh시]\s*(\d{1,2})\s*분?$/);
+  if(c){h=+c[1];m=+c[2]}else if(/^\d{1,4}$/.test(t)){if(t.length<=2){h=+t;m=0}else{h=+t.slice(0,-2);m=+t.slice(-2)}}else return null;
+  if(h>23||m>59)return null;return`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`};
+// 날짜 계산 (현지 날짜 기준)
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const addDays=(ds,n)=>{const[y,mo,d]=ds.split('-').map(Number);return ymd(new Date(y,mo-1,d+n))};
+const WD='일월화수목금토';
+const fmtDate=ds=>{const[y,mo,d]=ds.split('-').map(Number);return`${y}.${mo}.${d} (${WD[new Date(y,mo-1,d).getDay()]})`};
+// 앞 장소를 떠나는 날짜: 도착 시각 + 머무는 시간이 자정을 넘기면 그만큼 다음 날
+const leaveDate=n=>{if(!n||!n.date)return'';if(!n.time)return n.date;const[h,m]=n.time.split(':').map(Number);
+  return addDays(n.date,Math.floor((h*60+m+(+n.stay||0))/1440))};
 const addMin=(t,m)=>{if(!t)return'';const[h,mm]=t.split(':').map(Number);const x=h*60+mm+(+m||0);return`${String(Math.floor(x/60)%24).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`};
 
 // 길찾기 링크 (API 키 불필요)
@@ -322,8 +339,9 @@ function render(fit=true){
   document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   const st=day().stops;
   if(!st.length){$('list').innerHTML='<p class="empty">아직 장소가 없습니다. 아래 버튼으로 첫 장소를 추가하십시오.</p>';drawMap(fit);return}
-  let h='';
+  let h='',lastD='';
   st.forEach((p,i)=>{
+    if(p.date&&p.date!==lastD){h+=`<div class="dhead">${esc(fmtDate(p.date))}</div>`;lastD=p.date}
     if(i>0){const a=st[i-1];
       if(has(a)&&has(p)){const km=hav({lat:+a.lat,lng:+a.lng},{lat:+p.lat,lng:+p.lng});
         h+=`<div class="leg"><span class="est">${fmtKm(km)} · ${MODES[S.mode].t} 약 ${fmtMin(est(km,S.mode))}</span>
@@ -358,32 +376,42 @@ function refresh(fit){render(fit);if(treeOpen())renderTree()}
 
 // 편집 시트. ctx = {mode:'edit'|'main'|'alt'|'then', id(편집 대상 또는 기준 장소)}
 let editing=null,picking=false;
-const f=$('editForm'),FIELDS=['name','time','stay','memo','lat','lng','addr','hours','src','checked'];
+const f=$('editForm'),FIELDS=['date','name','time','stay','memo','lat','lng','addr','hours','src','checked'];
 function openEdit(id,mode){
   mode=mode||(id?'edit':'main');editing={mode,id};
   const L=id?locate(id):null,p=mode==='edit'&&L?L.node:{};
   FIELDS.forEach(k=>f[k].value=p[k]??'');
+  f.time.setCustomValidity('');
+  if(mode!=='edit'){                                   // 새 장소: 앞 장소와 같은 날짜(자정을 넘기면 다음 날)
+    const st=day().stops,prev=mode==='main'?[...st].reverse().find(n=>n.date):L&&L.node;
+    f.date.value=(mode==='alt'?prev&&prev.date:leaveDate(prev))||ymd(new Date())}
   $('q').value=p.name||'';$('qRes').innerHTML='';syncQ();
   const base=L?L.node.name:'';
   $('eh').textContent=mode==='edit'?(L&&L.kind!=='main'?'대안 장소 편집':'장소 편집'):mode==='alt'?`“${base}” 대신 갈 곳`:mode==='then'?`“${base}” 다음에 갈 곳`:'장소 추가';
-  f.time.placeholder=mode==='alt'&&L?L.node.time||'':'';
+  f.time.placeholder=mode==='alt'&&L&&L.node.time?L.node.time:'예: 1030 → 10:30';
   const del=$('delBtn');del.dataset.c='';del.textContent='삭제';del.style.display=mode==='edit'?'':'none';
   $('editSheet').classList.add('open');setTimeout(()=>f.name.focus(),50);
 }
+f.time.addEventListener('input',()=>{f.time.setCustomValidity('');const v=f.time.value;
+  if(/^\d{4}$/.test(v)&&normTime(v))f.time.value=normTime(v)});   // 숫자 4개를 치면 바로 10:30 꼴로
+f.time.addEventListener('blur',()=>{const n=normTime(f.time.value);if(n)f.time.value=n;else if(n===null)f.time.setCustomValidity('시각은 1030 또는 10:30처럼 넣어 주십시오 (00:00~23:59)')});
 const closeEdit=()=>{$('editSheet').classList.remove('open');editing=null};
 let viewBeforePick=null,treeBeforePick=false;
 function startPick(){picking=true;treeBeforePick=treeOpen();$('treeSheet').classList.remove('open');if(view==='list'){viewBeforePick='list';setView('map',true)}$('editSheet').classList.remove('open');$('pickBar').style.display='flex'}
 function endPick(){picking=false;if(viewBeforePick){setView(viewBeforePick,true);viewBeforePick=null}$('pickBar').style.display='none';if(treeBeforePick)$('treeSheet').classList.add('open');treeBeforePick=false;$('editSheet').classList.add('open')}
-const byTime=(a,b)=>(a.time||'99')<(b.time||'99')?-1:(a.time||'99')>(b.time||'99')?1:0;
+const tKey=n=>(n.date||'')+' '+(n.time||'99'),byTime=(a,b)=>tKey(a)<tKey(b)?-1:tKey(a)>tKey(b)?1:0;
 f.addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
+  const tn=normTime(f.time.value);
+  if(tn===null){f.time.setCustomValidity('시각은 1030 또는 10:30처럼 넣어 주십시오 (00:00~23:59)');f.time.reportValidity();return}
+  f.time.value=tn;
   const v={};FIELDS.forEach(k=>v[k]=f[k].value.trim());
   v.lat=v.lat===''?'':+v.lat;v.lng=v.lng===''?'':+v.lng;v.stay=v.stay===''?'':+v.stay;
   const st=day().stops,{mode,id}=editing,L=id?locate(id):null;
-  if(mode==='edit'&&L){Object.assign(L.node,v);if(L.kind==='main'&&v.time)st.sort(byTime)}
+  if(mode==='edit'&&L){Object.assign(L.node,v);if(L.kind==='main'&&(v.time||v.date))st.sort(byTime)}
   else if(mode==='alt'&&L){(L.node.alts=L.node.alts||[]).push({id:uid(),...v})}
   else if(mode==='then'&&L){const n={id:uid(),...v};
     if(L.kind==='then')L.arr.splice(L.arr.indexOf(L.node)+1,0,n);else(L.node.then=L.node.then||[]).push(n)}
-  else{st.push({id:uid(),...v});if(v.time)st.sort(byTime)}
+  else{st.push({id:uid(),...v});if(v.time||v.date)st.sort(byTime)}
   save();closeEdit();refresh(true)});
 $('cancelBtn').onclick=closeEdit;
 $('delBtn').onclick=()=>{if(!editing)return;const L=locate(editing.id),b=$('delBtn');if(!L){closeEdit();return}
@@ -399,7 +427,7 @@ function doSwap(B,X){
   const i=st.indexOf(B);
   const {grp,...bRest}=B,orig={...bRest,alts:(B.alts||[]).filter(a=>a!==X)};
   if(pulled.length)orig.then=pulled.map(({grp,...r})=>r);
-  const {then:xThen,...xRest}=X,nm={...xRest,time:X.time||B.time,alts:[orig,...(X.alts||[])]};
+  const {then:xThen,...xRest}=X,nm={...xRest,time:X.time||B.time,date:X.date||B.date,alts:[orig,...(X.alts||[])]};
   if(grp)nm.grp=grp;
   st.splice(i,1,nm,...(xThen||[]).map(t=>({...t,grp:X.id})));
 }
