@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>방선 보고서</title>
+<meta name="theme-color" content="#0b3d6b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#1a2330;--mut:#667085;--line:#dde2e8;--pri:#0b3d6b;--pri2:#1f6fb2;--ok:#1d8a4e;--mid:#c88a00;--bad:#c0392b;--r:12px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Malgun Gothic","맑은 고딕",system-ui,-apple-system,"Noto Sans KR",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header.top{position:sticky;top:0;z-index:20;background:var(--pri);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header.top h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top button{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;padding:6px 10px}
+nav.sec{position:sticky;top:46px;z-index:19;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:8px 10px;scrollbar-width:none}
+nav.sec a{flex:none;text-decoration:none;color:var(--pri);background:#e8f0f8;border-radius:999px;padding:4px 11px;font-size:13px}
+main{max-width:920px;margin:0 auto;padding:12px 12px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
+.card h2{font-size:16px;margin:0 0 10px;color:var(--pri);display:flex;align-items:center;gap:8px}
+.card h2 .req{font-size:11px;background:#fde8e6;color:var(--bad);border-radius:6px;padding:1px 6px}
+.card h3{font-size:14px;margin:14px 0 6px;color:#344054}
+label.f{display:block;margin:8px 0}
+label.f>span{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+label.f>span b{color:var(--bad)}
+input[type=text],input[type=date],select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff}
+textarea{min-height:70px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.btn{border:1px solid var(--pri2);background:#fff;color:var(--pri2);border-radius:8px;padding:8px 12px;cursor:pointer}
+.btn.pri{background:var(--pri2);color:#fff}
+.btn.sm{padding:4px 9px;font-size:13px}
+.btn.del{border-color:#e4b4ae;color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:#fff;cursor:pointer;font-size:14px}
+.chip.on{background:var(--pri2);border-color:var(--pri2);color:#fff}
+.chk-group{margin-top:8px}
+.chk-group>.gt{font-weight:700;font-size:13px;color:#fff;background:#4a6785;border-radius:6px;padding:3px 9px;display:inline-block;margin:10px 0 4px}
+.chk-item{border-bottom:1px dashed var(--line);padding:9px 0}
+.chk-item .nm{font-weight:600}
+.chk-item .nm.miss::after{content:" · 미입력";color:var(--bad);font-weight:400;font-size:12px}
+.grades{display:flex;gap:6px;margin:6px 0}
+.grades button{flex:1;max-width:80px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 0;cursor:pointer}
+.grades button.on[data-g="상"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.grades button.on[data-g="중"]{background:var(--mid);border-color:var(--mid);color:#fff}
+.grades button.on[data-g="하"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.thumbs .th{position:relative;width:74px;height:74px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumbs .th img{width:100%;height:100%;object-fit:cover}
+.thumbs .th button{position:absolute;top:2px;right:2px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:22px;height:22px;line-height:20px;padding:0;cursor:pointer}
+.person{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#fbfcfd}
+.person .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.person .hd b{flex:1}
+.tag{font-size:11px;border-radius:6px;padding:1px 6px;background:#e8f0f8;color:var(--pri)}
+.tag.off{background:#f1e9ff;color:#6b3fb0}
+.score{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;margin:6px 0}
+.score .s5{display:flex;gap:4px}
+.score .s5 button{width:34px;height:32px;border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer}
+.score .s5 button.on{background:var(--pri2);color:#fff;border-color:var(--pri2)}
+@media(max-width:420px){.score{grid-template-columns:1fr}.score .s5 button{width:40px}}
+.list-item{display:flex;gap:6px;align-items:flex-start;margin:6px 0}
+.list-item .n{min-width:22px;padding-top:9px;color:var(--mut)}
+.list-item textarea{min-height:46px}
+.list-item input.dept{max-width:110px}
+table.sum{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+table.sum th,table.sum td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+table.sum th{background:#eef2f6}
+table.sum td.l{text-align:left}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.photo-grid .p{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.photo-grid img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.photo-grid .p .c{padding:6px;display:flex;flex-direction:column;gap:4px}
+.photo-grid .p input{font-size:13px;padding:5px 7px}
+.fab{position:fixed;right:14px;bottom:14px;z-index:30;display:flex;gap:8px}
+.fab .btn{box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.home-item{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0;cursor:pointer}
+.home-item .t{flex:1}
+.home-item .t b{display:block}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(680px,96vw);width:96vw;max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog .dh{position:sticky;top:0;background:var(--pri);color:#fff;padding:10px 14px;display:flex;align-items:center}
+dialog .dh b{flex:1}
+dialog .dh button{background:transparent;border:0;color:#fff;font-size:20px}
+dialog .db{padding:14px;overflow:auto}
+.crew-pick{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.crew-pick label{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:center}
+.progress{height:8px;background:#e5e9ee;border-radius:99px;overflow:hidden;margin:8px 0}
+.progress>i{display:block;height:100%;width:0;background:var(--pri2);transition:width .2s}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:8px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:.95}
+#print{display:none}
+@media print{
+  body{background:#fff}
+  header.top,nav.sec,main,.fab,dialog,.toast{display:none!important}
+  #print{display:block;font-size:10.5pt;line-height:1.55;color:#000}
+  #print h1{font-size:15pt;text-align:center;margin:0 0 10pt}
+  #print h2{font-size:11.5pt;margin:14pt 0 5pt}
+  #print table{border-collapse:collapse;width:100%;margin:4pt 0;page-break-inside:auto}
+  #print th,#print td{border:1px solid #777;padding:3pt 5pt;font-size:9.5pt;vertical-align:top}
+  #print th{background:#e8ecf0}
+  #print .ph{display:grid;grid-template-columns:1fr 1fr;gap:8pt}
+  #print .ph figure{margin:0;page-break-inside:avoid;text-align:center}
+  #print .ph img{width:100%;max-height:230pt;object-fit:contain}
+  #print .ph figcaption{font-size:9pt}
+  #print p{margin:2pt 0}
+  @page{size:A4;margin:16mm 14mm}
+}
+</style>
+</head>
+<body>
+<header class="top"><button id="bHome" title="목록">☰</button><h1 id="title">방선 보고서</h1><button id="bExport">내보내기</button></header>
+<nav class="sec" id="secnav" hidden></nav>
+<main id="app"></main>
+<div class="fab" id="fab" hidden><button class="btn pri" id="bPhotoFab">📷 사진</button></div>
+<div id="print"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="filePhoto" accept="image/*" multiple hidden>
+<input type="file" id="fileCrew" accept=".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+<input type="file" id="fileAudio" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.aac,.ogg,.webm,.3gp,.amr" hidden>
+<input type="file" id="fileJson" accept=".json,application/json" hidden>
+
+<dialog id="dlg"><div class="dh"><b id="dlgT"></b><button id="dlgX">×</button></div><div class="db" id="dlgB"></div></dialog>
+
+<script src="vendor/xlsx.full.min.js" defer></script>
+<script src="vendor/docx.min.js" defer></script>
+<script>
+'use strict';
+/* ====== 양식 정의 ====== */
+const CHECKLIST=[
+ {g:'선내 게시물',items:['휴식 시간 점검표','ITF(S.A, GC)','MLC','재정 보증 증서','비상 연락망']},
+ {g:'선원 문서',items:['근로 계약서','급여 명세서','자국/기국 면허']},
+ {g:'주부식',items:['주부식 창고 청결도','선적 내역 게시 여부','식사 품질']},
+ {g:'기타',items:['거주구 청결도','선내 불만 사항','선원 건강 상태']},
+];
+const ALL_CHK=CHECKLIST.flatMap(g=>g.items.map(i=>({g:g.g,i})));
+const SURVEY=[
+ ['menu','메뉴 다양성','Menu selection/diversity'],
+ ['quality','식재료 품질·신선도','Food quality/freshness'],
+ ['taste','맛','Food taste/flavor'],
+ ['quantity','양','Food quantity'],
+ ['value','식사 가치','Value of meal'],
+ ['hours','식사 시간','Hours of service'],
+ ['clean','식당·갤리 청결','Cleanliness of mess room/galley'],
+];
+const PURPOSES=['회사 지시 사항 업무 협의','선원 인터뷰','주부식 점검','선내 점검'];
+const ENGLISH=['','상','중','하','불가(통역 필요)'];
+
+/* ====== 저장소 (IndexedDB, 기기 내) ====== */
+const DB={db:null,
+ open(){return new Promise((res,rej)=>{const r=indexedDB.open('visit-report',1);r.onupgradeneeded=()=>r.result.createObjectStore('reports',{keyPath:'id'});r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error)})},
+ tx(m){return this.db.transaction('reports',m).objectStore('reports')},
+ all(){return new Promise((res,rej)=>{const r=this.tx('readonly').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+ get(id){return new Promise((res,rej)=>{const r=this.tx('readonly').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+ put(o){return new Promise((res,rej)=>{const r=this.tx('readwrite').put(o);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})},
+ del(id){return new Promise((res,rej)=>{const r=this.tx('readwrite').delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})},
+};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function blank(){return{id:uid(),created:Date.now(),updated:Date.now(),
+ meta:{to:'',cc:'',from:'',vessel:'',date:today(),place:'',evaluator:'',purposes:[],purposeOther:'',greeting:'업무에 노고가 많으십니다.'},
+ chk:{},otherChecks:'',crewList:[],interviews:[],survey:[],discussion:[''],misc:[{text:'',dept:''}],summary:[''],photos:[]}}
+
+let R=null;let saveT=null;const UI={head:false};
+function save(){R.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(()=>DB.put(R).catch(e=>toast('저장 실패: '+e)),400)}
+function flush(){clearTimeout(saveT);if(R)return DB.put(R)}
+window.addEventListener('pagehide',flush);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+
+/* ====== 유틸 ====== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m,ms=2200){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),ms)}
+function dlg(title,html){$('#dlgT').textContent=title;$('#dlgB').innerHTML=html;const d=$('#dlg');if(!d.open)d.showModal();return $('#dlgB')}
+$('#dlgX').onclick=()=>$('#dlg').close();
+function pick(input){return new Promise(res=>{input.value='';input.onchange=()=>res([...input.files]);input.click()})}
+
+/* 사진: 리사이즈 후 JPEG dataURL 저장 */
+async function loadPhoto(file,maxSide=1600){
+ const url=URL.createObjectURL(file);
+ try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  let w=img.naturalWidth,h=img.naturalHeight;const k=Math.min(1,maxSide/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+  return{src:c.toDataURL('image/jpeg',0.82),w,h}}
+ finally{URL.revokeObjectURL(url)}}
+async function addPhotos(ref,defCaption){
+ const files=await pick($('#filePhoto'));if(!files.length)return;
+ toast(`사진 ${files.length}장 처리 중…`);
+ for(const f of files){try{const p=await loadPhoto(f);R.photos.push({id:uid(),ref:ref||'',caption:defCaption||'',...p})}catch(e){toast('사진을 읽지 못했습니다: '+f.name)}}
+ save();render();toast(`사진 ${files.length}장 추가됨`)}
+function thumbs(ref){const ps=R.photos.filter(p=>p.ref===ref);
+ return `<div class="thumbs">${ps.map(p=>`<div class="th"><img src="${p.src}" alt=""><button data-act="delphoto" data-id="${p.id}">×</button></div>`).join('')}<button class="btn sm" data-act="addphoto" data-ref="${esc(ref)}" data-cap="${esc(refCaption(ref))}">📷 사진</button></div>`}
+function refCaption(ref){if(ref.startsWith('chk:'))return ref.slice(4);if(ref.startsWith('iv:')){const v=R.interviews.find(x=>x.id===ref.slice(3));return v?`${v.rank} ${v.name}`.trim():''}return''}
+
+/* ====== 홈(보고서 목록) ====== */
+async function home(){
+ await flush();R=null;$('#secnav').hidden=true;$('#fab').hidden=true;$('#bExport').hidden=true;$('#title').textContent='방선 보고서';
+ const list=(await DB.all()).sort((a,b)=>b.updated-a.updated);
+ $('#app').innerHTML=`<div class="card"><h2>새 보고서</h2><div class="row"><button class="btn pri" id="bNew">+ 새 방선 보고서</button><button class="btn" id="bImport">백업 파일(.json) 불러오기</button></div>
+ <p class="mut">작성 내용과 사진은 이 기기(브라우저) 안에만 저장되며 서버로 전송되지 않습니다. 다른 기기로 옮길 때는 보고서의 "백업 저장" 파일을 사용하세요.</p></div>
+ <div class="card"><h2>작성한 보고서 (${list.length})</h2>${list.length?list.map(r=>`<div class="home-item" data-open="${r.id}"><div class="t"><b>${esc(r.meta.vessel||'(선명 미입력)')}</b><span class="mut">${esc(r.meta.date)} · ${esc(r.meta.place)} · 수정 ${new Date(r.updated).toLocaleString('ko-KR')}</span></div><button class="btn sm del" data-delrep="${r.id}">삭제</button></div>`).join(''):'<p class="mut">아직 없습니다.</p>'}</div>`;
+ $('#bNew').onclick=async()=>{R=blank();await DB.put(R);edit()};
+ $('#bImport').onclick=importJson;
+ $('#app').querySelectorAll('[data-open]').forEach(el=>el.onclick=async e=>{if(e.target.dataset.delrep)return;R=await DB.get(el.dataset.open);migrate(R);edit()});
+ $('#app').querySelectorAll('[data-delrep]').forEach(b=>b.onclick=async e=>{e.stopPropagation();if(confirm('이 보고서를 삭제할까요? 되돌릴 수 없습니다.')){await DB.del(b.dataset.delrep);home()}});
+}
+function migrate(r){const b=blank();for(const k in b)if(r[k]===undefined)r[k]=b[k];for(const k in b.meta)if(r.meta[k]===undefined)r.meta[k]=b.meta[k]}
+async function importJson(){const [f]=await pick($('#fileJson'));if(!f)return;
+ try{const o=JSON.parse(await f.text());if(!o.meta||!o.chk)throw new Error('방선 보고서 백업 파일이 아닙니다');migrate(o);
+  if(await DB.get(o.id)&&!confirm('같은 보고서가 이미 있습니다. 백업 내용으로 덮어쓸까요?'))o.id=uid();
+  await DB.put(o);toast('불러왔습니다');R=o;edit()}catch(e){alert('불러오기 실패: '+e.message)}}
+$('#bHome').onclick=home;
+
+/* ====== 편집 화면 ====== */
+const SECS=[['s-meta','방선 상세'],['s-chk','점검표'],['s-iv','선원 인터뷰'],['s-sv','주부식 설문'],['s-disc','업무 협의'],['s-misc','기타'],['s-sum','총평'],['s-photo','사진']];
+function edit(){$('#secnav').hidden=false;$('#fab').hidden=false;$('#bExport').hidden=false;
+ $('#secnav').innerHTML=SECS.map(([id,n])=>`<a href="#${id}">${n}</a>`).join('');render()}
+function render(){
+ const y=window.scrollY;const m=R.meta;$('#title').textContent=m.vessel?`M/V ${m.vessel}`:'새 방선 보고서';
+ const miss=ALL_CHK.filter(c=>!R.chk[c.i]?.grade).length;
+ $('#app').innerHTML=`
+ <section class="card" id="s-meta"><h2>1. 방선 상세 <span class="req">필수</span></h2>
+  <div class="grid2">
+   ${fld('vessel','Vessel (선명)',1)}${fld('date','Date (방선일)',1,'date')}
+   ${fld('place','Place (항구/장소)',1)}${fld('evaluator','Evaluator (점검자)',1)}
+  </div>
+  <h3>방선 목적</h3><div class="chips">${PURPOSES.map(p=>`<button class="chip ${m.purposes.includes(p)?'on':''}" data-act="purpose" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+  <label class="f"><span>기타 목적</span><input type="text" data-m="purposeOther" value="${esc(m.purposeOther)}"></label>
+  <details ${UI.head?'open':''} ontoggle="UI.head=this.open"><summary class="mut">보고서 머리 (수신 · 참조 · 발신 · 인사말)</summary>
+   <div class="grid2">${fld('to','수신')}${fld('cc','참조 (쉼표로 여러 명)')}${fld('from','발신 (부서 / 감독명)')}${fld('greeting','인사말')}</div></details>
+ </section>
+
+ <section class="card" id="s-chk"><h2>2. 점검표 <span class="req">필수</span><span class="mut" style="font-weight:400">${miss?`미입력 ${miss}개`:'모두 입력됨'}</span></h2>
+  ${CHECKLIST.map(g=>`<div class="chk-group"><span class="gt">${g.g}</span>${g.items.map(i=>{const c=R.chk[i]||{};return`<div class="chk-item"><div class="nm ${c.grade?'':'miss'}">${esc(i)}</div>
+   <div class="grades">${['상','중','하'].map(x=>`<button data-g="${x}" class="${c.grade===x?'on':''}" data-act="grade" data-i="${esc(i)}">${x}</button>`).join('')}</div>
+   <input type="text" placeholder="비고" data-chknote="${esc(i)}" value="${esc(c.note)}">${thumbs('chk:'+i)}</div>`}).join('')}</div>`).join('')}
+  <label class="f"><span>기타 점검 사항 <b>*</b></span><textarea data-r="otherChecks">${esc(R.otherChecks)}</textarea></label>${micBtn('otherChecks')}
+ </section>
+
+ <section class="card" id="s-iv"><h2>3. 선원 인터뷰</h2>
+  <div class="row"><button class="btn" data-act="crewfile">📄 선원 명부 불러오기</button>
+   <button class="btn" data-act="crewpick" ${R.crewList.length?'':'disabled'}>명부에서 선택 (${R.crewList.length}명)</button>
+   <button class="btn" data-act="ivadd">+ 하선 선원 / 직접 추가</button></div>
+  ${R.interviews.map((v,k)=>`<div class="person"><div class="hd"><b>${k+1}) ${esc(v.rank)} ${esc(v.name)||'(이름)'}${v.signOn?` (${esc(v.signOn)})`:''}</b><span class="tag ${v.status==='off'?'off':''}">${v.status==='off'?'하선':'승선 중'}</span>
+   <button class="btn sm" data-act="ivup" data-k="${k}" ${k?'':'disabled'}>↑</button><button class="btn sm del" data-act="ivdel" data-k="${k}">삭제</button></div>
+   <div class="grid2"><label class="f"><span>직책</span><input type="text" data-iv="${k}" data-f="rank" value="${esc(v.rank)}"></label>
+   <label class="f"><span>이름</span><input type="text" data-iv="${k}" data-f="name" value="${esc(v.name)}"></label>
+   <label class="f"><span>승선일</span><input type="text" data-iv="${k}" data-f="signOn" placeholder="2025-02-10" value="${esc(v.signOn)}"></label>
+   <label class="f"><span>구분</span><select data-iv="${k}" data-f="status"><option value="on" ${v.status!=='off'?'selected':''}>승선 중</option><option value="off" ${v.status==='off'?'selected':''}>하선</option></select></label>
+   <label class="f"><span>영어 소통</span><select data-iv="${k}" data-f="english">${ENGLISH.map(e=>`<option ${v.english===e?'selected':''}>${e}</option>`).join('')}</select></label>
+   <label class="f"><span>면허 / 진급 메모</span><input type="text" data-iv="${k}" data-f="license" value="${esc(v.license)}"></label></div>
+   <label class="f"><span>인터뷰 결과</span><textarea data-iv="${k}" data-f="note">${esc(v.note)}</textarea></label>${micBtn('iv:'+k)}
+   ${thumbs('iv:'+v.id)}</div>`).join('')||'<p class="mut">선원 명부를 불러와 선택하거나, 직접 추가하세요.</p>'}
+ </section>
+
+ <section class="card" id="s-sv"><h2>4. 주부식 설문</h2>
+  <div class="row"><button class="btn" data-act="svadd">+ 응답자 추가</button><button class="btn" data-act="svaddcrew" ${R.crewList.length?'':'disabled'}>명부에서 응답자 추가</button></div>
+  ${surveySummaryHtml()}
+  ${R.survey.map((s,k)=>`<div class="person"><div class="hd"><b>${k+1}) ${esc(svName(s,k))}</b>
+   <button class="btn sm del" data-act="svdel" data-k="${k}">삭제</button></div>
+   <div class="grid2"><label class="f"><span>직책</span><input type="text" data-sv="${k}" data-f="rank" value="${esc(s.rank)}"></label><label class="f"><span>이름 <b>*</b></span><input type="text" data-sv="${k}" data-f="name" value="${esc(s.name)}"></label></div>
+   ${SURVEY.map(([key,ko,en])=>`<div class="score"><div>${ko} <span class="mut">${en}</span></div><div class="s5">${[5,4,3,2,1].map(n=>`<button class="${s.scores?.[key]===n?'on':''}" data-act="score" data-k="${k}" data-key="${key}" data-n="${n}">${n}</button>`).join('')}</div></div>`).join('')}
+   <label class="f"><span>좋아하는 메뉴</span><input type="text" data-sv="${k}" data-f="fav" value="${esc(s.fav)}"></label>
+   <label class="f"><span>싫어하는 메뉴</span><input type="text" data-sv="${k}" data-f="dislike" value="${esc(s.dislike)}"></label>
+   <label class="f"><span>개선 의견</span><textarea data-sv="${k}" data-f="improve">${esc(s.improve)}</textarea></label></div>`).join('')}
+  <p class="mut">점수: 5 = 매우 만족 … 1 = 매우 불만족</p>
+ </section>
+
+ ${listSec('s-disc','5. 주요 업무 협의 사항','discussion')}
+ ${listSec('s-misc','6. 기타 (조치 요청)','misc',true)}
+ ${listSec('s-sum','7. 총평','summary')}
+
+ <section class="card" id="s-photo"><h2>8. 사진</h2>
+  <div class="row"><button class="btn" data-act="addphoto" data-ref="" data-cap="">📷 사진 추가</button><span class="mut">점검표·인터뷰에 붙인 사진도 여기에 모입니다. 캡션은 보고서에 표시됩니다.</span></div>
+  <div class="photo-grid" style="margin-top:10px">${R.photos.map((p,k)=>`<div class="p"><img src="${p.src}" alt=""><div class="c"><input type="text" placeholder="캡션" data-ph="${k}" value="${esc(p.caption)}"><div class="row"><button class="btn sm" data-act="phup" data-k="${k}" ${k?'':'disabled'}>←</button><button class="btn sm" data-act="phdn" data-k="${k}">→</button><button class="btn sm del" data-act="delphoto" data-id="${p.id}">삭제</button></div></div></div>`).join('')}</div>
+ </section>
+ <div class="card"><h2>파일</h2><div class="row"><button class="btn pri" data-act="docx">Word(.docx) 내보내기</button><button class="btn pri" data-act="pdf">PDF로 저장(인쇄)</button><button class="btn" data-act="backup">백업 저장(.json)</button></div>
+ <p class="mut">PDF: 인쇄 창에서 "PDF로 저장"을 선택하세요. 백업 파일로 PC ↔ 휴대폰 간 보고서를 옮길 수 있습니다.</p></div>`;
+ window.scrollTo(0,y);
+}
+function fld(k,label,req,type='text'){return `<label class="f"><span>${label}${req?' <b>*</b>':''}</span><input type="${type}" data-m="${k}" value="${esc(R.meta[k])}"></label>`}
+function micBtn(target){return `<button class="btn sm" data-act="mic" data-t="${esc(target)}">🎙 녹음 파일 → 텍스트</button>`}
+function listSec(id,title,key,dept){const arr=R[key];
+ return `<section class="card" id="${id}"><h2>${title}</h2>${arr.map((it,k)=>`<div class="list-item"><span class="n">${k+1})</span>
+  <textarea data-list="${key}" data-k="${k}">${esc(dept?it.text:it)}</textarea>${dept?`<input type="text" class="dept" placeholder="담당 부서" data-dept="${k}" value="${esc(it.dept)}">`:''}
+  <button class="btn sm del" data-act="ldel" data-key="${key}" data-k="${k}">×</button></div>`).join('')}
+  <div class="row"><button class="btn sm" data-act="ladd" data-key="${key}">+ 항목 추가</button>${micBtn('list:'+key)}</div></section>`}
+
+function surveyStats(){const n=R.survey.length;return SURVEY.map(([key,ko,en])=>{const v=R.survey.map(s=>s.scores?.[key]).filter(x=>x);return{key,ko,en,cnt:v.length,avg:v.length?v.reduce((a,b)=>a+b,0)/v.length:null}})}
+function surveySummaryHtml(){if(!R.survey.length)return'';const st=surveyStats();const all=st.filter(s=>s.avg!=null);const tot=all.length?all.reduce((a,s)=>a+s.avg,0)/all.length:null;
+ return `<table class="sum"><tr><th>항목</th><th>평균(5점)</th><th>응답</th></tr>${st.map(s=>`<tr><td class="l">${s.ko}</td><td>${s.avg==null?'-':s.avg.toFixed(2)}</td><td>${s.cnt}</td></tr>`).join('')}<tr><th>전체</th><th>${tot==null?'-':tot.toFixed(2)}</th><th>${R.survey.length}명</th></tr></table>`}
+
+/* 입력 이벤트 (위임) */
+$('#app').addEventListener('input',e=>{const t=e.target,d=t.dataset;if(!R)return;
+ if(d.m!==undefined)R.meta[d.m]=t.value;
+ else if(d.r)R[d.r]=t.value;
+ else if(d.chknote!==undefined)(R.chk[d.chknote]??={}).note=t.value;
+ else if(d.iv!==undefined){R.interviews[+d.iv][d.f]=t.value;if(t.tagName==='SELECT'){save();render();return}}
+ else if(d.sv!==undefined)R.survey[+d.sv][d.f]=t.value;
+ else if(d.list){const a=R[d.list];if(d.list==='misc')a[+d.k].text=t.value;else a[+d.k]=t.value}
+ else if(d.dept!==undefined)R.misc[+d.dept].dept=t.value;
+ else if(d.ph!==undefined)R.photos[+d.ph].caption=t.value;
+ else return;
+ if(d.m==='vessel')$('#title').textContent=t.value?`M/V ${t.value}`:'새 방선 보고서';
+ save()});
+$('#app').addEventListener('change',e=>{const t=e.target;if(t.tagName==='SELECT')t.dispatchEvent(new Event('input',{bubbles:true}))});
+$('#app').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||!R)return;const d=b.dataset;const k=+d.k;
+ switch(d.act){
+ case 'purpose':{const a=R.meta.purposes;const i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1);break}
+ case 'grade':{const c=(R.chk[d.i]??={});c.grade=c.grade===d.g?'':d.g;break}
+ case 'addphoto':return addPhotos(d.ref,d.cap);
+ case 'delphoto':if(!confirm('사진을 삭제할까요?'))return;R.photos=R.photos.filter(p=>p.id!==d.id);break;
+ case 'phup':[R.photos[k-1],R.photos[k]]=[R.photos[k],R.photos[k-1]];break;
+ case 'phdn':if(k<R.photos.length-1)[R.photos[k+1],R.photos[k]]=[R.photos[k],R.photos[k+1]];break;
+ case 'crewfile':return importCrew();
+ case 'crewpick':return pickCrew('iv');
+ case 'svaddcrew':return pickCrew('sv');
+ case 'ivadd':R.interviews.push({id:uid(),rank:'',name:'',signOn:'',status:'off',english:'',license:'',note:''});break;
+ case 'ivdel':if(!confirm('이 인터뷰를 삭제할까요?'))return;{const v=R.interviews[k];R.photos=R.photos.filter(p=>p.ref!=='iv:'+v.id);R.interviews.splice(k,1)}break;
+ case 'ivup':[R.interviews[k-1],R.interviews[k]]=[R.interviews[k],R.interviews[k-1]];break;
+ case 'svadd':R.survey.push({id:uid(),rank:'',name:'',scores:{},fav:'',dislike:'',improve:''});break;
+ case 'svdel':if(!confirm('이 응답을 삭제할까요?'))return;R.survey.splice(k,1);break;
+ case 'score':{const s=R.survey[k];s.scores??={};s.scores[d.key]=s.scores[d.key]===+d.n?undefined:+d.n;break}
+ case 'ladd':R[d.key].push(d.key==='misc'?{text:'',dept:''}:'');break;
+ case 'ldel':R[d.key].splice(k,1);if(!R[d.key].length)R[d.key].push(d.key==='misc'?{text:'',dept:''}:'');break;
+ case 'mic':return transcribeInto(d.t);
+ case 'docx':return exportDocx();
+ case 'pdf':return exportPdf();
+ case 'backup':return backup();
+ default:return}
+ save();render()});
+$('#bPhotoFab').onclick=()=>addPhotos('','');
+$('#bExport').onclick=()=>{const b=dlg('내보내기',`<div class="row"><button class="btn pri" id="xD">Word(.docx)</button><button class="btn pri" id="xP">PDF로 저장(인쇄)</button><button class="btn" id="xB">백업 저장(.json)</button></div>${validateHtml()}`);
+ b.querySelector('#xD').onclick=()=>{$('#dlg').close();exportDocx()};b.querySelector('#xP').onclick=()=>{$('#dlg').close();exportPdf()};b.querySelector('#xB').onclick=()=>{$('#dlg').close();backup()}};
+
+function validate(){const m=R.meta,miss=[];[['vessel','선명'],['date','방선일'],['place','장소'],['evaluator','점검자']].forEach(([k,n])=>{if(!String(m[k]).trim())miss.push(n)});
+ ALL_CHK.forEach(c=>{if(!R.chk[c.i]?.grade)miss.push('점검표: '+c.i)});if(!R.otherChecks.trim())miss.push('기타 점검 사항');return miss}
+function validateHtml(){const m=validate();return m.length?`<p style="color:var(--bad);margin-top:12px">필수 항목 ${m.length}개가 비어 있습니다 (그대로 내보낼 수는 있습니다):</p><p class="mut">${m.map(esc).join(', ')}</p>`:'<p class="mut" style="margin-top:12px">필수 항목이 모두 입력되었습니다.</p>'}
+
+/* ====== 선원 명부 ====== */
+const COLS={rank:/(rank|rating|position|직책|직급|직위|职务|capacity)/i,name:/(family name|given name|full ?name|^name$|성명|이름|姓名|crew name)/i,signOn:/(sign(ed)?.?on|embark|joined|join date|date of join|승선일|승선 일자|승선일자)/i,nationality:/(nationality|국적|國籍|国籍)/i};
+const normH=c=>String(c??'').replace(/\s+/g,' ').replace(/^\s*\d+\s*\.\s*/,'').trim();
+async function importCrew(){if(!window.XLSX)return alert('엑셀 모듈을 불러오지 못했습니다. 네트워크 연결 후 다시 열어 주세요.');
+ const [f]=await pick($('#fileCrew'));if(!f)return;
+ let rows;try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',dateNF:'yyyy-mm-dd'})}catch(e){return alert('파일을 읽지 못했습니다: '+e.message)}
+ if(!rows.some(r=>r.some(c=>String(c).trim())))return alert('빈 파일입니다.');
+ // 머리글 행: 직책/이름/승선일/국적 키워드가 가장 많이 맞는 행
+ let hi=0,best=-1;rows.forEach((r,i)=>{const h=r.map(normH);let sc=0;for(const k in COLS)if(h.some(x=>COLS[k].test(x)))sc++;if(h.some(x=>COLS.name.test(x))&&sc>best){best=sc;hi=i}});
+ const hdr=rows[hi].map(normH);const guess={};for(const k in COLS)guess[k]=hdr.findIndex(h=>COLS[k].test(h));
+ if(guess.name>=0&&guess.rank===guess.name)guess.rank=-1;
+ // 선명 자동 인식 (IMO Crew List: "Name of ship" 아래 칸)
+ let ship='';for(let i=0;i<hi&&!ship;i++){const j=rows[i].findIndex(c=>/name\s+of\s+(the\s+)?ship|선명|vessel\s*name|ship'?s name/i.test(String(c)));if(j>=0)for(let k=i+1;k<Math.min(i+4,rows.length)&&!ship;k++){const v=String(rows[k][j]??'').trim();if(v&&!/\d+\s*\./.test(v))ship=v.replace(/^(M\/?V|M\.V\.?)\s*/i,'')}}
+ const opts=sel=>`<option value="-1">(없음)</option>`+hdr.map((h,i)=>`<option value="${i}" ${sel===i?'selected':''}>${esc(h||('열 '+(i+1)))}</option>`).join('');
+ const b=dlg('선원 명부 열 지정',`<p class="mut">${esc(f.name)} · 머리글 ${hi+1}행${ship?` · 선명: <b>${esc(ship)}</b>`:''}</p>
+  <div class="grid2">${[['rank','직책'],['name','이름'],['signOn','승선일'],['nationality','국적']].map(([k,n])=>`<label class="f"><span>${n}</span><select data-col="${k}">${opts(guess[k])}</select></label>`).join('')}</div>
+  ${ship?`<label class="row" style="margin:6px 0"><input type="checkbox" id="cship" ${R.meta.vessel?'':'checked'}> 선명을 보고서에 입력 (${esc(ship)})</label>`:''}
+  <div id="cprev"></div><div class="row" style="margin-top:10px"><button class="btn pri" id="cok">이 명부 사용</button></div>`);
+ const read=()=>{const m={};b.querySelectorAll('[data-col]').forEach(s=>m[s.dataset.col]=+s.value);return m};
+ const build=()=>{const m=read();return rows.slice(hi+1).map(r=>({rank:m.rank>=0?String(r[m.rank]).trim():'',name:m.name>=0?String(r[m.name]).replace(/\s+/g,' ').trim():'',signOn:m.signOn>=0?normDate(r[m.signOn]):'',nationality:m.nationality>=0?String(r[m.nationality]).trim():''})).filter(c=>c.name&&!COLS.name.test(c.name)&&!/^\/+|closed with|signature/i.test(c.name))};
+ const prev=()=>{const l=build();b.querySelector('#cprev').innerHTML=`<p class="mut">인식된 선원 ${l.length}명</p><div style="max-height:34vh;overflow:auto"><table class="sum"><tr><th>직책</th><th>이름</th><th>승선일</th><th>국적</th></tr>${l.map(c=>`<tr><td>${esc(c.rank)}</td><td class="l">${esc(c.name)}</td><td>${esc(c.signOn)}</td><td>${esc(c.nationality)}</td></tr>`).join('')}</table></div>`};
+ b.querySelectorAll('[data-col]').forEach(s=>s.onchange=prev);prev();
+ b.querySelector('#cok').onclick=()=>{const l=build();if(!l.length)return alert('이름 열을 지정해 주세요.');R.crewList=l;if(ship&&b.querySelector('#cship')?.checked)R.meta.vessel=ship;save();$('#dlg').close();render();pickCrew('iv')}}
+function normDate(v){const s=String(v??'').trim();let m=s.match(/^(\d{4})[.\-/ ](\d{1,2})[.\-/ ](\d{1,2})/);if(m)return`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+ m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m){let y=+m[3];if(y<100)y+=2000;return`${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return s}
+function pickCrew(mode){const have=new Set((mode==='iv'?R.interviews:R.survey).map(x=>x.name+'|'+x.rank));
+ const b=dlg(mode==='iv'?'인터뷰할 선원 선택':'설문 응답자 선택',`<div class="row" style="margin-bottom:8px"><input type="text" id="cq" placeholder="검색" style="flex:1"><button class="btn sm" id="call">전체</button></div>
+ <div class="crew-pick">${R.crewList.map((c,i)=>`<label data-q="${esc((c.rank+' '+c.name).toLowerCase())}"><input type="checkbox" value="${i}" ${have.has(c.name+'|'+c.rank)?'disabled checked':''}><span><b>${esc(c.rank)}</b> ${esc(c.name)} <span class="mut">${esc(c.signOn)} ${esc(c.nationality)}</span></span></label>`).join('')}</div>
+ <div class="row" style="margin-top:10px"><button class="btn pri" id="cadd">추가</button></div>`);
+ b.querySelector('#cq').oninput=e=>{const q=e.target.value.toLowerCase();b.querySelectorAll('.crew-pick label').forEach(l=>l.hidden=!l.dataset.q.includes(q))};
+ b.querySelector('#call').onclick=()=>b.querySelectorAll('.crew-pick label:not([hidden]) input:not(:disabled)').forEach(c=>c.checked=true);
+ b.querySelector('#cadd').onclick=()=>{const sel=[...b.querySelectorAll('.crew-pick input:checked:not(:disabled)')].map(c=>R.crewList[+c.value]);
+  sel.forEach(c=>mode==='iv'?R.interviews.push({id:uid(),rank:c.rank,name:c.name,signOn:c.signOn,status:'on',english:'',license:'',note:''}):R.survey.push({id:uid(),rank:c.rank,name:c.name,scores:{},fav:'',dislike:'',improve:''}));
+  save();$('#dlg').close();render();toast(`${sel.length}명 추가됨`)}}
+
+/* ====== 음성 파일 → 텍스트 (기기 내 Whisper, transformers.js) ====== */
+const TJS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1';
+const MODELS=[['onnx-community/whisper-base','기본 (약 80MB, 빠름)'],['onnx-community/whisper-small','정확 (약 250MB, 느림)']];
+let asr=null,asrModel='';
+async function decode16k(file){const buf=await file.arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
+ const ab=await ac.decodeAudioData(buf.slice(0));ac.close?.();
+ const off=new OfflineAudioContext(1,Math.ceil(ab.duration*16000),16000);const src=off.createBufferSource();src.buffer=ab;src.connect(off.destination);src.start();
+ const r=await off.startRendering();return r.getChannelData(0)}
+async function transcribeInto(target){
+ const b=dlg('녹음 파일 → 텍스트',`<p class="mut">녹음 파일을 이 기기 안에서 변환합니다(외부 서버로 음성 전송 없음). 처음 한 번 변환 모델을 내려받으며, 이후에는 저장된 모델을 사용합니다. 휴대폰에서는 녹음 길이만큼 이상 걸릴 수 있습니다.</p>
+  <div class="grid2"><label class="f"><span>모델</span><select id="am">${MODELS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>
+  <label class="f"><span>언어</span><select id="al"><option value="korean">한국어</option><option value="english">영어</option><option value="chinese">중국어</option><option value="">자동</option></select></label></div>
+  <div class="row"><button class="btn pri" id="af">녹음 파일 선택</button></div><div class="progress"><i id="ap"></i></div><p class="mut" id="as"></p><textarea id="ao" placeholder="변환 결과 (수정 후 넣기)" hidden></textarea>
+  <div class="row" id="aact" hidden><button class="btn pri" id="ains">보고서에 넣기</button></div>`);
+ const st=m=>b.querySelector('#as').textContent=m,pr=p=>b.querySelector('#ap').style.width=p+'%';
+ b.querySelector('#af').onclick=async()=>{const [f]=await pick($('#fileAudio'));if(!f)return;const model=b.querySelector('#am').value,lang=b.querySelector('#al').value;
+  try{st('오디오 읽는 중…');pr(3);const audio=await decode16k(f);st(`길이 ${Math.round(audio.length/16000)}초 · 모델 준비 중…`);
+   if(!asr||asrModel!==model){const T=await import(TJS);T.env.allowLocalModels=false;
+    const files={};const opt={progress_callback:p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];let l=0,t=0;for(const k in files){l+=files[k][0];t+=files[k][1]}pr(5+Math.round(60*l/t));st(`모델 내려받는 중… ${Math.round(l/1048576)} / ${Math.round(t/1048576)}MB`)}}};
+    let dev='wasm';try{if(navigator.gpu&&await navigator.gpu.requestAdapter())dev='webgpu'}catch{}
+    asr=await T.pipeline('automatic-speech-recognition',model,{...opt,device:dev,dtype:dev==='webgpu'?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8'});asrModel=model}
+   st('변환 중… (화면을 끄지 마세요)');pr(70);
+   const out=await asr(audio,{chunk_length_s:30,stride_length_s:5,language:lang||undefined,task:'transcribe'});
+   pr(100);st('완료. 내용을 확인·수정한 뒤 넣으세요.');const ta=b.querySelector('#ao');ta.hidden=false;ta.value=(out.text||'').trim();b.querySelector('#aact').hidden=false}
+  catch(e){console.error(e);st('실패: '+(e.message||e)+' — 인터넷 연결(첫 사용 시 모델 다운로드), 파일 형식을 확인해 주세요.');pr(0)}};
+ b.querySelector('#ains').onclick=()=>{const txt=b.querySelector('#ao').value.trim();if(!txt)return;
+  if(target.startsWith('iv:')){const v=R.interviews[+target.slice(3)];v.note=(v.note?v.note+'\n':'')+txt}
+  else if(target.startsWith('list:')){const key=target.slice(5);const a=R[key];const empty=key==='misc'?!a[a.length-1].text:!a[a.length-1];if(key==='misc'){empty?a[a.length-1].text=txt:a.push({text:txt,dept:''})}else{empty?a[a.length-1]=txt:a.push(txt)}}
+  else R[target]=(R[target]?R[target]+'\n':'')+txt;
+  save();$('#dlg').close();render();toast('보고서에 넣었습니다')}}
+
+/* ====== 보고서 데이터 → 공통 구조 ====== */
+function fname(ext){const m=R.meta;return `방선보고서(${(m.vessel||'선명').replace(/[\\/:*?"<>|]/g,'')},${(m.date||'').replace(/-/g,'')}).${ext}`}
+function ivLine(v){return `${v.rank?v.rank+' ':''}${v.name}${v.signOn?`(${v.signOn})`:''}${v.status==='off'?' [하선]':''} : ${v.note||''}`}
+function ivExtra(v){const a=[];if(v.english)a.push('영어 소통: '+v.english);if(v.license)a.push('면허/진급: '+v.license);return a.join(' / ')}
+const svName=(s,k)=>(s.rank+' '+s.name).trim()||('응답자 '+(k+1));
+const nonEmpty=a=>a.filter(x=>(typeof x==='string'?x:x.text).trim());
+
+/* ====== PDF (브라우저 인쇄) ====== */
+function exportPdf(){const m=R.meta;const st=surveyStats();
+ const P=s=>`<p>${esc(s).replace(/\n/g,'<br>')}</p>`;
+ let h=`<h1>M/V ${esc(m.vessel)} 방선 보고</h1>`;
+ if(m.to)h+=P('수신 : '+m.to);m.cc.split(',').map(s=>s.trim()).filter(Boolean).forEach(c=>h+=P('참조 : '+c));if(m.from)h+=P('발신 : '+m.from);
+ if(m.greeting)h+=`<p style="margin-top:8pt">${esc(m.greeting)}</p><p>표제 건 관련하여, M/V ${esc(m.vessel)}호 방선 보고 하기와 같사오니, 업무에 참조 부탁드립니다.</p>`;
+ const purp=[...m.purposes,...(m.purposeOther?[m.purposeOther]:[])];
+ h+=`<h2>1. 방선 상세</h2>${P('1) VESSEL : M/V '+m.vessel)}${P('2) DATE : '+m.date)}${P('3) PORT : '+m.place)}${P('4) EVALUATOR : '+m.evaluator)}${purp.length?P('5) 방선 목적')+purp.map(x=>P('&nbsp;- '+x).replace('&amp;nbsp;','&nbsp;')).join(''):''}`;
+ h+=`<h2>2. 점검 결과</h2><table><tr><th>구분</th><th>항목</th><th>결과</th><th>비고</th></tr>${CHECKLIST.map(g=>g.items.map((i,j)=>`<tr>${j?'':`<td rowspan="${g.items.length}">${esc(g.g)}</td>`}<td>${esc(i)}</td><td style="text-align:center">${esc(R.chk[i]?.grade||'')}</td><td>${esc(R.chk[i]?.note||'')}</td></tr>`).join('')).join('')}</table>${P('기타 점검 사항 : '+R.otherChecks)}`;
+ h+=`<h2>3. 선원 인터뷰 결과</h2>${R.interviews.map((v,k)=>P(`${k+1}) ${ivLine(v)}`)+(ivExtra(v)?P('&nbsp;&nbsp;&nbsp;· '+ivExtra(v)).replace(/&amp;nbsp;/g,'&nbsp;'):'')).join('')||P('해당 없음')}`;
+ h+=`<h2>4. 주부식 설문 결과</h2>`;
+ if(R.survey.length){h+=`<p>응답자 ${R.survey.length}명 (5점 만점)</p><table><tr><th>항목</th><th>평균</th><th>응답 수</th></tr>${st.map(s=>`<tr><td>${s.ko} (${s.en})</td><td style="text-align:center">${s.avg==null?'-':s.avg.toFixed(2)}</td><td style="text-align:center">${s.cnt}</td></tr>`).join('')}</table>
+  <table><tr><th>응답자</th>${SURVEY.map(s=>`<th>${s[1]}</th>`).join('')}</tr>${R.survey.map((s,k)=>`<tr><td>${esc(svName(s,k))}</td>${SURVEY.map(([key])=>`<td style="text-align:center">${s.scores?.[key]??''}</td>`).join('')}</tr>`).join('')}</table>
+  ${['fav','dislike','improve'].map(f=>{const l=R.survey.map((s,k)=>s[f]?.trim()?`${svName(s,k)}: ${s[f]}`:'').filter(Boolean);return l.length?P({fav:'좋아하는 메뉴',dislike:'싫어하는 메뉴',improve:'개선 의견'}[f])+l.map(x=>P('&nbsp;- '+x).replace('&amp;nbsp;','&nbsp;')).join(''):''}).join('')}`}else h+=P('해당 없음');
+ h+=`<h2>5. 주요 업무 협의 사항</h2>${nonEmpty(R.discussion).map((x,k)=>P(`${k+1}) ${x}`)).join('')||P('해당 없음')}`;
+ h+=`<h2>6. 기타</h2>${nonEmpty(R.misc).map((x,k)=>P(`${k+1}) ${x.text}${x.dept?` – [${x.dept}]`:''}`)).join('')||P('해당 없음')}`;
+ h+=`<h2>7. 총평</h2>${nonEmpty(R.summary).map((x,k)=>P(`${k+1}) ${x}`)).join('')||P('-')}`;
+ if(R.photos.length)h+=`<h2>8. 사진</h2><div class="ph">${R.photos.map(p=>`<figure><img src="${p.src}"><figcaption>${esc(p.caption)}</figcaption></figure>`).join('')}</div>`;
+ h+=`<p style="text-align:center;margin-top:14pt">= 끝 =</p>`;
+ $('#print').innerHTML=h;const old=document.title;document.title=fname('pdf').replace(/\.pdf$/,'');
+ setTimeout(()=>{window.print();document.title=old},300)}
+
+/* ====== Word (.docx) ====== */
+async function exportDocx(){if(!window.docx)return alert('Word 모듈을 불러오지 못했습니다. 네트워크 연결 후 다시 열어 주세요.');
+ const D=window.docx;const{Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,ImageRun,BorderStyle,ShadingType,VerticalMergeType}=D;
+ const m=R.meta,st=surveyStats(),F='맑은 고딕';
+ const run=(t,o={})=>new TextRun({text:String(t??''),font:F,size:o.size||21,bold:o.bold});
+ const para=(t,o={})=>new Paragraph({children:String(t??'').split('\n').flatMap((l,i)=>i?[new TextRun({break:1,font:F}),run(l,o)]:[run(l,o)]),alignment:o.center?AlignmentType.CENTER:undefined,spacing:{after:o.after??60,before:o.before??0},indent:o.indent?{left:o.indent}:undefined});
+ const H=t=>para(t,{bold:true,size:23,before:240,after:100});
+ const cell=(t,o={})=>new TableCell({children:[para(t,{center:o.center,bold:o.bold,size:19,after:0})],shading:o.head?{type:ShadingType.CLEAR,fill:'E8ECF0',color:'auto'}:undefined,verticalMerge:o.vm,width:o.w?{size:o.w,type:WidthType.PERCENTAGE}:undefined});
+ const table=rows=>new Table({rows,width:{size:100,type:WidthType.PERCENTAGE}});
+ const kids=[];
+ kids.push(para(`M/V ${m.vessel} 방선 보고`,{bold:true,size:30,center:true,after:240}));
+ if(m.to)kids.push(para('수신 : '+m.to));m.cc.split(',').map(s=>s.trim()).filter(Boolean).forEach(c=>kids.push(para('참조 : '+c)));if(m.from)kids.push(para('발신 : '+m.from));
+ if(m.greeting){kids.push(para(m.greeting,{before:200}));kids.push(para(`표제 건 관련하여, M/V ${m.vessel}호 방선 보고 하기와 같사오니, 업무에 참조 부탁드립니다.`))}
+ const purp=[...m.purposes,...(m.purposeOther?[m.purposeOther]:[])];
+ kids.push(H('1. 방선 상세'),para('1) VESSEL : M/V '+m.vessel,{indent:200}),para('2) DATE : '+m.date,{indent:200}),para('3) PORT : '+m.place,{indent:200}),para('4) EVALUATOR : '+m.evaluator,{indent:200}));
+ if(purp.length){kids.push(para('5) 방선 목적',{indent:200}));purp.forEach(p=>kids.push(para('- '+p,{indent:500})))}
+ kids.push(H('2. 점검 결과'));
+ const cr=[new TableRow({tableHeader:true,children:[cell('구분',{head:1,bold:1,center:1,w:16}),cell('항목',{head:1,bold:1,center:1,w:28}),cell('결과',{head:1,bold:1,center:1,w:10}),cell('비고',{head:1,bold:1,center:1,w:46})]})];
+ CHECKLIST.forEach(g=>g.items.forEach((i,j)=>cr.push(new TableRow({children:[cell(j?'':g.g,{vm:j?VerticalMergeType.CONTINUE:VerticalMergeType.RESTART,center:1}),cell(i),cell(R.chk[i]?.grade||'',{center:1}),cell(R.chk[i]?.note||'')]}))));
+ kids.push(table(cr),para('기타 점검 사항 : '+R.otherChecks,{before:100}));
+ kids.push(H('3. 선원 인터뷰 결과'));
+ if(R.interviews.length)R.interviews.forEach((v,k)=>{kids.push(para(`${k+1})  ${ivLine(v)}`,{indent:200}));if(ivExtra(v))kids.push(para('· '+ivExtra(v),{indent:500}))});else kids.push(para('해당 없음',{indent:200}));
+ kids.push(H('4. 주부식 설문 결과'));
+ if(R.survey.length){kids.push(para(`응답자 ${R.survey.length}명 (5점 만점: 5 매우 만족 ~ 1 매우 불만족)`,{indent:200}));
+  kids.push(table([new TableRow({tableHeader:true,children:[cell('항목',{head:1,bold:1,center:1,w:60}),cell('평균',{head:1,bold:1,center:1,w:20}),cell('응답 수',{head:1,bold:1,center:1,w:20})]}),...st.map(s=>new TableRow({children:[cell(`${s.ko} (${s.en})`),cell(s.avg==null?'-':s.avg.toFixed(2),{center:1}),cell(String(s.cnt),{center:1})]}))]));
+  kids.push(para('',{after:80}));
+  kids.push(table([new TableRow({tableHeader:true,children:[cell('응답자',{head:1,bold:1,center:1}),...SURVEY.map(s=>cell(s[1],{head:1,bold:1,center:1}))]}),...R.survey.map((s,k)=>new TableRow({children:[cell(svName(s,k)),...SURVEY.map(([key])=>cell(String(s.scores?.[key]??''),{center:1}))]}))]));
+  [['fav','좋아하는 메뉴'],['dislike','싫어하는 메뉴'],['improve','개선 의견']].forEach(([f,n])=>{const l=R.survey.map((s,k)=>s[f]?.trim()?`${svName(s,k)}: ${s[f]}`:'').filter(Boolean);if(l.length){kids.push(para(n,{indent:200,before:100,bold:true}));l.forEach(x=>kids.push(para('- '+x,{indent:500})))}})}
+ else kids.push(para('해당 없음',{indent:200}));
+ const numbered=(title,arr,fmt)=>{kids.push(H(title));const a=nonEmpty(arr);if(a.length)a.forEach((x,k)=>kids.push(para(`${k+1}) ${fmt?fmt(x):x}`,{indent:200})));else kids.push(para('해당 없음',{indent:200}))};
+ numbered('5. 주요 업무 협의 사항',R.discussion);numbered('6. 기타',R.misc,x=>x.text+(x.dept?` – [${x.dept}]`:''));numbered('7. 총평',R.summary);
+ if(R.photos.length){kids.push(H('8. 사진'));const rows=[];
+  const img=p=>{const maxW=290,maxH=230;const k=Math.min(maxW/p.w,maxH/p.h);const bin=atob(p.src.split(',')[1]);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+   return new TableCell({width:{size:50,type:WidthType.PERCENTAGE},borders:{top:{style:BorderStyle.NONE,size:0,color:'FFFFFF'},bottom:{style:BorderStyle.NONE,size:0,color:'FFFFFF'},left:{style:BorderStyle.NONE,size:0,color:'FFFFFF'},right:{style:BorderStyle.NONE,size:0,color:'FFFFFF'}},
+    children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new ImageRun({type:'jpg',data:u,transformation:{width:Math.round(p.w*k),height:Math.round(p.h*k)}})]}),para(p.caption,{center:true,size:18,after:160})]})};
+  const empty=()=>new TableCell({width:{size:50,type:WidthType.PERCENTAGE},borders:{top:{style:BorderStyle.NONE,size:0,color:'FFFFFF'},bottom:{style:BorderStyle.NONE,size:0,color:'FFFFFF'},left:{style:BorderStyle.NONE,size:0,color:'FFFFFF'},right:{style:BorderStyle.NONE,size:0,color:'FFFFFF'}},children:[para('')]});
+  for(let i=0;i<R.photos.length;i+=2)rows.push(new TableRow({cantSplit:true,children:[img(R.photos[i]),R.photos[i+1]?img(R.photos[i+1]):empty()]}));
+  kids.push(table(rows))}
+ kids.push(para('= 끝 =',{center:true,before:300}));
+ try{const doc=new Document({styles:{default:{document:{run:{font:F,size:21}}}},sections:[{properties:{page:{margin:{top:1000,bottom:1000,left:1000,right:1000}}},children:kids}]});
+  const blob=await Packer.toBlob(doc);download(blob,fname('docx'))}catch(e){console.error(e);alert('Word 생성 실패: '+e.message)}}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('저장: '+name,3000)}
+function backup(){download(new Blob([JSON.stringify(R)],{type:'application/json'}),fname('json'))}
+
+/* ====== 시작 ====== */
+DB.open().then(home).catch(e=>{$('#app').innerHTML=`<div class="card">저장소를 열 수 없습니다: ${esc(e)}</div>`});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
