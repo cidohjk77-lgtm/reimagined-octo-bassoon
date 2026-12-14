@@ -161,7 +161,7 @@ const DB={db:null,
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function blank(){return{id:uid(),created:Date.now(),updated:Date.now(),
- meta:{to:'',cc:'',from:'',vessel:'',date:today(),place:'',evaluator:'',purposes:[],purposeOther:'',greeting:'업무에 노고가 많으십니다.'},
+ meta:{to:'',cc:'',from:'',vessel:'',date:today(),place:'',evaluator:'',purposes:[],purposeOther:'',greeting:'업무에 노고가 많으십니다.',useCrew:true},
  chk:{},otherChecks:'',crewList:[],interviews:[],survey:[],discussion:[''],misc:[{text:'',dept:''}],summary:[''],photos:[]}}
 
 let R=null;let saveT=null;const UI={head:false};
@@ -229,6 +229,8 @@ function render(){
   </div>
   <h3>방선 목적</h3><div class="chips">${PURPOSES.map(p=>`<button class="chip ${m.purposes.includes(p)?'on':''}" data-act="purpose" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>
   <label class="f"><span>기타 목적</span><input type="text" data-m="purposeOther" value="${esc(m.purposeOther)}"></label>
+  <h3>선원 명부</h3><div class="chips"><button class="chip ${m.useCrew?'on':''}" data-act="usecrew" data-v="1">명부 사용</button><button class="chip ${m.useCrew?'':'on'}" data-act="usecrew" data-v="0">사용 안 함 (직접 입력)</button></div>
+  ${m.useCrew?`<div class="row"><button class="btn" data-act="crewfile">📄 선원 명부 불러오기</button><span class="mut">${R.crewList.length?`불러온 명부 ${R.crewList.length}명`:'아직 불러오지 않음'}</span></div>`:`<p class="mut">인터뷰·설문 대상자를 직접 입력합니다.${R.crewList.length?` (불러온 명부 ${R.crewList.length}명은 보관 중이며, 다시 '명부 사용'을 누르면 쓸 수 있습니다.)`:''}</p>`}
   <details ${UI.head?'open':''} ontoggle="UI.head=this.open"><summary class="mut">보고서 머리 (수신 · 참조 · 발신 · 인사말)</summary>
    <div class="grid2">${fld('to','수신')}${fld('cc','참조 (쉼표로 여러 명)')}${fld('from','발신 (부서 / 감독명)')}${fld('greeting','인사말')}</div></details>
  </section>
@@ -241,9 +243,9 @@ function render(){
  </section>
 
  <section class="card" id="s-iv"><h2>3. 선원 인터뷰</h2>
-  <div class="row"><button class="btn" data-act="crewfile">📄 선원 명부 불러오기</button>
+  <div class="row">${m.useCrew?`<button class="btn" data-act="crewfile">📄 선원 명부 불러오기</button>
    <button class="btn" data-act="crewpick" ${R.crewList.length?'':'disabled'}>명부에서 선택 (${R.crewList.length}명)</button>
-   <button class="btn" data-act="ivadd">+ 하선 선원 / 직접 추가</button></div>
+   `:''}<button class="btn" data-act="ivadd">+ ${m.useCrew?'하선 선원 / 직접 추가':'인터뷰 대상 추가'}</button></div>
   ${R.interviews.map((v,k)=>`<div class="person"><div class="hd"><b>${k+1}) ${esc(v.rank)} ${esc(v.name)||'(이름)'}${v.signOn?` (${esc(v.signOn)})`:''}</b><span class="tag ${v.status==='off'?'off':''}">${v.status==='off'?'하선':'승선 중'}</span>
    <button class="btn sm" data-act="ivup" data-k="${k}" ${k?'':'disabled'}>↑</button><button class="btn sm del" data-act="ivdel" data-k="${k}">삭제</button></div>
    <div class="grid2"><label class="f"><span>직책</span><input type="text" data-iv="${k}" data-f="rank" value="${esc(v.rank)}"></label>
@@ -253,11 +255,11 @@ function render(){
    <label class="f"><span>영어 소통</span><select data-iv="${k}" data-f="english">${ENGLISH.map(e=>`<option ${v.english===e?'selected':''}>${e}</option>`).join('')}</select></label>
    <label class="f"><span>면허 / 진급 메모</span><input type="text" data-iv="${k}" data-f="license" value="${esc(v.license)}"></label></div>
    <label class="f"><span>인터뷰 결과</span><textarea data-iv="${k}" data-f="note">${esc(v.note)}</textarea></label>${micBtn('iv:'+k)}
-   ${thumbs('iv:'+v.id)}</div>`).join('')||'<p class="mut">선원 명부를 불러와 선택하거나, 직접 추가하세요.</p>'}
+   ${thumbs('iv:'+v.id)}</div>`).join('')||`<p class="mut">${m.useCrew?'선원 명부를 불러와 선택하거나, 직접 추가하세요.':'인터뷰 대상을 직접 추가하세요.'}</p>`}
  </section>
 
  <section class="card" id="s-sv"><h2>4. 주부식 설문</h2>
-  <div class="row"><button class="btn" data-act="svadd">+ 응답자 추가</button><button class="btn" data-act="svaddcrew" ${R.crewList.length?'':'disabled'}>명부에서 응답자 추가</button></div>
+  <div class="row"><button class="btn" data-act="svadd">+ 응답자 추가</button>${m.useCrew?`<button class="btn" data-act="svaddcrew" ${R.crewList.length?'':'disabled'}>명부에서 응답자 추가</button>`:''}</div>
   ${surveySummaryHtml()}
   ${R.survey.map((s,k)=>`<div class="person"><div class="hd"><b>${k+1}) ${esc(svName(s,k))}</b>
    <button class="btn sm del" data-act="svdel" data-k="${k}">삭제</button></div>
@@ -309,6 +311,7 @@ $('#app').addEventListener('input',e=>{const t=e.target,d=t.dataset;if(!R)return
 $('#app').addEventListener('change',e=>{const t=e.target;if(t.tagName==='SELECT')t.dispatchEvent(new Event('input',{bubbles:true}))});
 $('#app').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||!R)return;const d=b.dataset;const k=+d.k;
  switch(d.act){
+ case 'usecrew':R.meta.useCrew=d.v==='1';break;
  case 'purpose':{const a=R.meta.purposes;const i=a.indexOf(d.v);i<0?a.push(d.v):a.splice(i,1);break}
  case 'grade':{const c=(R.chk[d.i]??={});c.grade=c.grade===d.g?'':d.g;break}
  case 'addphoto':return addPhotos(d.ref,d.cap);
@@ -318,7 +321,7 @@ $('#app').addEventListener('click',async e=>{const b=e.target.closest('[data-act
  case 'crewfile':return importCrew();
  case 'crewpick':return pickCrew('iv');
  case 'svaddcrew':return pickCrew('sv');
- case 'ivadd':R.interviews.push({id:uid(),rank:'',name:'',signOn:'',status:'off',english:'',license:'',note:''});break;
+ case 'ivadd':R.interviews.push({id:uid(),rank:'',name:'',signOn:'',status:R.meta.useCrew?'off':'on',english:'',license:'',note:''});break;
  case 'ivdel':if(!confirm('이 인터뷰를 삭제할까요?'))return;{const v=R.interviews[k];R.photos=R.photos.filter(p=>p.ref!=='iv:'+v.id);R.interviews.splice(k,1)}break;
  case 'ivup':[R.interviews[k-1],R.interviews[k]]=[R.interviews[k],R.interviews[k-1]];break;
  case 'svadd':R.survey.push({id:uid(),rank:'',name:'',scores:{},fav:'',dislike:'',improve:''});break;
