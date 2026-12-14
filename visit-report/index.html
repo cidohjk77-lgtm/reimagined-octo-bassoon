@@ -388,7 +388,8 @@ async function transcribeInto(target){
   <div class="grid2"><label class="f"><span>모델</span><select id="am">${MODELS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>
   <label class="f"><span>언어</span><select id="al"><option value="korean">한국어</option><option value="english">영어</option><option value="chinese">중국어</option><option value="">자동</option></select></label></div>
   <div class="row"><button class="btn pri" id="af">녹음 파일 선택</button></div><div class="progress"><i id="ap"></i></div><p class="mut" id="as"></p><textarea id="ao" placeholder="변환 결과 (수정 후 넣기)" hidden></textarea>
-  <div class="row" id="aact" hidden><button class="btn pri" id="ains">보고서에 넣기</button></div>`);
+  <div class="row" id="aact" hidden><button class="btn" id="atr">🇰🇷 한국어로 번역</button><button class="btn pri" id="ains">보고서에 넣기</button></div>
+  <p class="mut" id="atrn" hidden>영어 → 한국어 번역도 이 기기 안에서 합니다. 처음 한 번 번역 모델(약 270MB)을 내려받습니다. 기계 번역이라 직책·해사 용어가 틀리거나 주어가 빠질 수 있으니 영어 원문과 함께 확인해 주세요.</p>`);
  const st=m=>b.querySelector('#as').textContent=m,pr=p=>b.querySelector('#ap').style.width=p+'%';
  b.querySelector('#af').onclick=async()=>{const [f]=await pick($('#fileAudio'));if(!f)return;const model=b.querySelector('#am').value,lang=b.querySelector('#al').value;
   try{st('오디오 읽는 중…');pr(3);const audio=await decode16k(f);st(`길이 ${Math.round(audio.length/16000)}초 · 모델 준비 중…`);
@@ -398,13 +399,35 @@ async function transcribeInto(target){
     asr=await T.pipeline('automatic-speech-recognition',model,{...opt,device:dev,dtype:dev==='webgpu'?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8'});asrModel=model}
    st('변환 중… (화면을 끄지 마세요)');pr(70);
    const out=await asr(audio,{chunk_length_s:30,stride_length_s:5,language:lang||undefined,task:'transcribe'});
-   pr(100);st('완료. 내용을 확인·수정한 뒤 넣으세요.');const ta=b.querySelector('#ao');ta.hidden=false;ta.value=(out.text||'').trim();b.querySelector('#aact').hidden=false}
+   pr(100);st('완료. 내용을 확인·수정한 뒤 넣으세요.');const ta=b.querySelector('#ao');ta.hidden=false;ta.value=(out.text||'').trim();b.querySelector('#aact').hidden=false;
+   const en=lang==='english'||(!lang&&/[a-z]/i.test(ta.value)&&!/[\uac00-\ud7a3]/.test(ta.value));b.querySelector('#atr').hidden=!en;b.querySelector('#atrn').hidden=!en}
   catch(e){console.error(e);st('실패: '+(e.message||e)+' — 인터넷 연결(첫 사용 시 모델 다운로드), 파일 형식을 확인해 주세요.');pr(0)}};
+ b.querySelector('#atr').onclick=async()=>{const ta=b.querySelector('#ao'),btn=b.querySelector('#atr');const src=ta.value.split(/\n\n\[한국어 번역\]/)[0].trim();if(!src)return;
+  btn.disabled=true;try{const ko=await translateEnKo(src,st,pr);ta.value=src+'\n\n[한국어 번역]\n'+ko;pr(100);st('번역 완료. 기계 번역이므로 원문과 비교해 수정한 뒤 넣으세요.')}
+  catch(e){console.error(e);st('번역 실패: '+(e.message||e)+' — 첫 사용 시 인터넷 연결이 필요합니다.');pr(0)}finally{btn.disabled=false}};
  b.querySelector('#ains').onclick=()=>{const txt=b.querySelector('#ao').value.trim();if(!txt)return;
   if(target.startsWith('iv:')){const v=R.interviews[+target.slice(3)];v.note=(v.note?v.note+'\n':'')+txt}
   else if(target.startsWith('list:')){const key=target.slice(5);const a=R[key];const empty=key==='misc'?!a[a.length-1].text:!a[a.length-1];if(key==='misc'){empty?a[a.length-1].text=txt:a.push({text:txt,dept:''})}else{empty?a[a.length-1]=txt:a.push(txt)}}
   else R[target]=(R[target]?R[target]+'\n':'')+txt;
   save();$('#dlg').close();render();toast('보고서에 넣었습니다')}}
+
+/* ====== 영어 → 한국어 번역 (기기 내, opus-mt-tc-big-en-ko ONNX) ====== */
+const MT_ID='teamwon/opus-mt-en-ko-onnx',MT_REV='02880a71a90306e381027ce6621e38d262fef479';
+let mt=null;
+async function translateEnKo(text,st,pr){
+ if(!mt){st('번역 모델 준비 중…');const T=await import(TJS);T.env.allowLocalModels=false;const files={};
+  const opt={revision:MT_REV,dtype:'q8',device:'wasm',progress_callback:p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];let l=0,t=0;for(const k in files){l+=files[k][0];t+=files[k][1]}pr(Math.round(60*l/t));st(`번역 모델 내려받는 중… ${Math.round(l/1048576)} / ${Math.round(t/1048576)}MB`)}}};
+  const p=await T.pipeline('translation',MT_ID,opt);
+  // 이 모델은 원문/번역 어휘가 분리되어 있어, 번역문은 별도의 target 토크나이저로 풀어야 합니다.
+  const base=`https://huggingface.co/${MT_ID}/resolve/${MT_REV}/`;
+  const [tj,tc]=await Promise.all(['tokenizer_target.json','tokenizer_config.json'].map(f=>fetch(base+f).then(r=>{if(!r.ok)throw new Error('토크나이저 '+r.status);return r.json()})));
+  mt={tok:p.tokenizer,model:p.model,tgt:new T.PreTrainedTokenizer(tj,tc)}}
+ const paras=text.split(/\n+/),out=[];let n=0;const total=paras.reduce((a,x)=>a+(x.match(/[^.!?]+[.!?]*/g)||[]).length,0)||1;
+ for(const para of paras){const sents=(para.match(/[^.!?]+[.!?]*["')\]]*/g)||[]).map(x=>x.trim()).filter(Boolean),ko=[];
+  for(const s of sents){st(`번역 중… ${n+1} / ${total} 문장`);const ids=await mt.model.generate({...mt.tok('>>kor<< '+s),max_new_tokens:256});
+   ko.push(mt.tgt.decode(ids[0],{skip_special_tokens:true}).replace(/<unk>/g,'').replace(/^[\s“"※]+/,'').trim());n++;pr(60+Math.round(40*n/total))}
+  out.push(ko.join(' '))}
+ return out.join('\n')}
 
 /* ====== 보고서 데이터 → 공통 구조 ====== */
 function fname(ext){const m=R.meta;return `방선보고서(${(m.vessel||'선명').replace(/[\\/:*?"<>|]/g,'')},${(m.date||'').replace(/-/g,'')}).${ext}`}
