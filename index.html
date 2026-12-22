@@ -235,6 +235,12 @@ legend{font-size:13px;color:var(--mute);padding:0 4px}
       <button type="button" id="dataClose">닫기</button>
       <button type="button" class="pri" id="importBtn">불러오기</button>
     </div>
+    <div class="btns">
+      <button type="button" id="fileSave">파일로 저장</button>
+      <button type="button" id="fileOpenBtn">파일 불러오기</button>
+      <input type="file" id="fileOpen" accept=".json,application/json,text/plain" hidden>
+    </div>
+    <p class="hint">PC에서 편집한 일정을 휴대폰으로 옮기실 때: ‘파일로 저장’한 .json 파일을 카카오톡·메일 등으로 휴대폰에 보내신 뒤, 휴대폰 앱에서 ‘파일 불러오기’로 여시면 됩니다. 불러오면 지금 일정 전체가 그 파일 내용으로 바뀝니다.</p>
     <p class="hint" id="dataMsg" aria-live="polite"></p>
   </div>
 </div>
@@ -296,7 +302,7 @@ if(window.L){
   L.control.zoom({position:'topright'}).addTo(map);
   const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
   tl.on('tileload',()=>{tilesOk=true;note.style.display='none'});
-  tl.on('tileerror',()=>{if(!tilesOk){note.textContent='지도 배경을 불러오지 못했습니다. 핀과 경로는 그대로 보입니다. 휴대폰 브라우저에서 직접 열면 배경 지도가 나옵니다.';note.style.display='block'}});
+  tl.on('tileerror',()=>{if(!tilesOk){note.textContent='지도 배경을 불러오지 못했습니다. 핀과 경로는 그대로 보입니다. 웹 주소(cidohjk77-lgtm.github.io/reimagined-octo-bassoon)로 열면 PC와 휴대폰 모두 배경 지도가 나옵니다.';note.style.display='block'}});
   layer=L.layerGroup().addTo(map);
   const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe($('mapPane'));
   map.on('click',e=>{if(picking){const f=$('editForm');f.lat.value=e.latlng.lat.toFixed(6);f.lng.value=e.latlng.lng.toFixed(6);endPick()}});
@@ -576,12 +582,22 @@ $('dayDel').onclick=()=>{if(S.days.length<2){msg('날짜가 하나뿐이라 지�
   if($('dayDel').dataset.c!=='1'){$('dayDel').dataset.c='1';$('dayDel').textContent='한 번 더 누르면 삭제';return}
   $('dayDel').dataset.c='';$('dayDel').textContent='이 날짜 삭제';S.days.splice(S.cur,1);S.cur=0;save();openData();msg('날짜를 삭제했습니다.')};
 $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('dataTxt').value);msg('복사했습니다.')}catch(e){$('dataTxt').select();msg('자동 복사가 막혀 있습니다. 선택된 글을 길게 눌러 복사하십시오.')}};
-$('importBtn').onclick=()=>{try{const n=JSON.parse($('dataTxt').value);
+function importText(txt){try{const n=JSON.parse(txt);
   if(!Array.isArray(n.days)||!n.days.length)throw 0;
   const fix=a=>(a||[]).map(s=>{const o={...s,id:s.id||uid()};if(s.alts)o.alts=fix(s.alts);if(s.then)o.then=fix(s.then);return o});
   n.days.forEach(d=>{d.id=d.id||uid();d.stops=fix(d.stops)});
   n.cur=0;n.mode=MODES[n.mode]?n.mode:'walk';S=n;save();$('dataSheet').classList.remove('open');render(true)}
-  catch(e){msg('형식이 맞지 않습니다. 복사한 내용을 그대로 붙여 넣어 주십시오.')}};
+  catch(e){msg('형식이 맞지 않습니다. 복사한 내용이나 저장한 일정 파일을 그대로 넣어 주십시오.');return false}return true}
+$('importBtn').onclick=()=>importText($('dataTxt').value);
+$('fileSave').onclick=()=>{
+  const d=new Date(),stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  const name=`${(S.title||'여행일정').replace(/[\\/:*?"<>|]+/g,' ').trim()||'여행일정'}_${stamp}.json`;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);msg(`“${name}” 파일로 저장했습니다. (다운로드 폴더)`)};
+$('fileOpenBtn').onclick=()=>$('fileOpen').click();
+$('fileOpen').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{importText(await file.text())}catch(err){msg('파일을 읽지 못했습니다.')}};
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking)endPick();else{if($('editSheet').classList.contains('open'))closeEdit();else{$('treeSheet').classList.remove('open');$('dataSheet').classList.remove('open')}}}});
 setView(view,true);
