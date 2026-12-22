@@ -390,7 +390,11 @@ function openEdit(id,mode){
   f.time.setCustomValidity('');
   if(mode!=='edit'){                                   // 새 장소: 앞 장소와 같은 날짜(자정을 넘기면 다음 날)
     const st=day().stops,prev=mode==='main'?[...st].reverse().find(n=>n.date):L&&L.node;
-    f.date.value=(mode==='alt'?prev&&prev.date:leaveDate(prev))||ymd(new Date())}
+    let dv=mode==='alt'?prev&&prev.date:leaveDate(prev);
+    if(!dv&&mode==='main'){                           // 이 일차에 날짜 있는 장소가 없으면: 앞 일차 마지막 날짜의 다음 날
+      const di=S.days.indexOf(day());
+      for(let i=di-1;i>=0&&!dv;i--){const q=[...S.days[i].stops].reverse().find(n=>n.date);if(q)dv=addDays(q.date,1)}}
+    f.date.value=dv||ymd(new Date())}
   $('q').value=p.name||'';$('qRes').innerHTML='';syncQ();
   const base=L?L.node.name:'';
   $('eh').textContent=mode==='edit'?(L&&L.kind!=='main'?'대안 장소 편집':'장소 편집'):mode==='alt'?`“${base}” 대신 갈 곳`:mode==='then'?`“${base}” 다음에 갈 곳`:'장소 추가';
@@ -417,7 +421,7 @@ f.addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   else if(mode==='alt'&&L){(L.node.alts=L.node.alts||[]).push({id:uid(),...v})}
   else if(mode==='then'&&L){const n={id:uid(),...v};
     if(L.kind==='then')L.arr.splice(L.arr.indexOf(L.node)+1,0,n);else(L.node.then=L.node.then||[]).push(n)}
-  else{st.push({id:uid(),...v});if(v.time||v.date)st.sort(byTime)}
+  else st.push({id:uid(),...v})            // 새 장소는 항상 맨 아래에 추가
   save();closeEdit();refresh(true)});
 $('cancelBtn').onclick=closeEdit;
 $('delBtn').onclick=()=>{if(!editing)return;const L=locate(editing.id),b=$('delBtn');if(!L){closeEdit();return}
