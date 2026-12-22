@@ -407,10 +407,16 @@ function openEdit(id,mode){
 f.time.addEventListener('input',()=>{f.time.setCustomValidity('');const v=f.time.value;
   if(/^\d{4}$/.test(v)&&normTime(v))f.time.value=normTime(v)});   // 숫자 4개를 치면 바로 10:30 꼴로
 f.time.addEventListener('blur',()=>{const n=normTime(f.time.value);if(n)f.time.value=n;else if(n===null)f.time.setCustomValidity('시각은 1030 또는 10:30처럼 넣어 주십시오 (00:00~23:59)')});
-const closeEdit=()=>{$('editSheet').classList.remove('open');editing=null};
+// 편집 중 임시 저장: 앱을 닫아도 쓰던 내용이 남고, 다시 열면 이어서 편집
+const DKEY='travel-planner-draft';
+const saveDraft=()=>{if(!editing)return;const v={};FIELDS.forEach(k=>v[k]=f[k].value);
+  try{localStorage.setItem(DKEY,JSON.stringify({editing,day:S.cur||0,v,q:$('q').value}))}catch(e){}};
+const dropDraft=()=>{try{localStorage.removeItem(DKEY)}catch(e){}};
+f.addEventListener('input',saveDraft);f.addEventListener('change',saveDraft);
+const closeEdit=()=>{$('editSheet').classList.remove('open');editing=null;dropDraft()};
 let viewBeforePick=null,treeBeforePick=false;
 function startPick(){picking=true;treeBeforePick=treeOpen();$('treeSheet').classList.remove('open');if(view==='list'){viewBeforePick='list';setView('map',true)}$('editSheet').classList.remove('open');$('pickBar').style.display='flex'}
-function endPick(){picking=false;if(viewBeforePick){setView(viewBeforePick,true);viewBeforePick=null}$('pickBar').style.display='none';if(treeBeforePick)$('treeSheet').classList.add('open');treeBeforePick=false;$('editSheet').classList.add('open')}
+function endPick(){picking=false;setTimeout(saveDraft,0);if(viewBeforePick){setView(viewBeforePick,true);viewBeforePick=null}$('pickBar').style.display='none';if(treeBeforePick)$('treeSheet').classList.add('open');treeBeforePick=false;$('editSheet').classList.add('open')}
 const tKey=n=>(n.date||'')+' '+(n.time||'99'),byTime=(a,b)=>tKey(a)<tKey(b)?-1:tKey(a)>tKey(b)?1:0;
 f.addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   const tn=normTime(f.time.value);
@@ -612,6 +618,11 @@ $('fileOpen').onchange=async e=>{const file=e.target.files[0];e.target.value='';
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(picking)endPick();else{if($('editSheet').classList.contains('open'))closeEdit();else{$('treeSheet').classList.remove('open');$('dataSheet').classList.remove('open')}}}});
 setView(view,true);
 render(true);
+try{const d=JSON.parse(localStorage.getItem(DKEY));
+  if(d&&d.editing&&S.days[d.day]){S.cur=d.day;render(true);
+    const {mode,id}=d.editing;
+    if(!id||locate(id)){openEdit(id,mode);FIELDS.forEach(k=>{if(k in d.v)f[k].value=d.v[k]});$('q').value=d.q||'';saveDraft();
+      $('eh').textContent+=' (이어서 편집)'}else dropDraft()}}catch(e){dropDraft()}
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
